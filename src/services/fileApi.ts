@@ -1,7 +1,6 @@
 import JSZip from 'jszip';
 
 import type { Transaction, Account, Category } from '../types';
-
 import {
   DatabaseError,
   FileValidationError,

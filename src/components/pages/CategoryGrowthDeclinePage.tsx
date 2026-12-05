@@ -11,8 +11,8 @@ import {
 } from 'recharts';
 
 import type { WrappedData } from '../../types';
-
 import { PageContainer } from '../PageContainer';
+
 import styles from './Page.module.css';
 
 interface CategoryGrowthDeclinePageProps {
@@ -86,12 +86,8 @@ export function CategoryGrowthDeclinePage({ data }: CategoryGrowthDeclinePagePro
                   borderRadius: '8px',
                   color: 'white',
                 }}
-                formatter={(
-                  value: number | undefined,
-                  _name: string | undefined,
-                  props: { payload?: { totalChange?: number } },
-                ) => [
-                  `${(value ?? 0).toFixed(1)}%`,
+                formatter={(value, _name, props) => [
+                  `${Number(value ?? 0).toFixed(1)}%`,
                   `Change: ${data.currencySymbol}${(props.payload?.totalChange ?? 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
                 ]}
               />

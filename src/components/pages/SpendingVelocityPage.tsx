@@ -9,10 +9,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
-import type { WrappedData } from '../../types';
-
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
+import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
+
 import styles from './Page.module.css';
 
 interface SpendingVelocityPageProps {
@@ -80,8 +80,8 @@ export function SpendingVelocityPage({ data }: SpendingVelocityPageProps) {
                   borderRadius: '8px',
                   color: 'white',
                 }}
-                formatter={(value: number | undefined) => [
-                  `${data.currencySymbol}${Math.round((value ?? 0) * 100) / 100}`,
+                formatter={value => [
+                  `${data.currencySymbol}${Math.round(Number(value ?? 0) * 100) / 100}`,
                   'Avg/Day',
                 ]}
               />

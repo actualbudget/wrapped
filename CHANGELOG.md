@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to date-based versioning with entries grouped by date.
 
+## 2026-12-05
+
+### Changed
+
+- Updated all dependencies to their latest releases, including major upgrades: Vite 7 → 8, Vitest 4 → 5, TypeScript 5 → 7, `@vitejs/plugin-react` 5 → 6, framer-motion 12 → 15, jsdom 27 → 31, knip 5 → 6, lint-staged 16 → 17, `@testing-library/jest-dom` 6 → 8; plus React 19.3, recharts 3.11, sql.js 1.17, Playwright 1.65, oxlint 1.96 and oxfmt 0.81
+- Updated Yarn from 4.12.0 to 4.19.0
+- Raised the minimum Node.js version to 22.22.2 (required by Vitest 5, jsdom 31 and lint-staged 17); CI and Netlify now build with Node 22
+- React Compiler now runs through `@rolldown/plugin-babel` with `reactCompilerPreset()`, since `@vitejs/plugin-react` 6 removed its `babel` option (added `@rolldown/plugin-babel`, `@babel/core` and `rolldown` dev dependencies)
+- Vite config: renamed `build.rollupOptions` to `build.rolldownOptions`, raised `chunkSizeWarningLimit` to 1200 and added the `.ts` extension to the local plugin import
+- Test setup imports `@testing-library/jest-dom/vitest` so matcher types register with Vitest
+- Recharts tooltip formatters no longer annotate `value` as `number`, matching the widened `Formatter` type
+- oxlint config: removed rules that no longer exist (`react/jsx-uses-react`, `react/jsx-uses-vars`, `react/no-deprecated`, `react/no-unused-state`, `react/prefer-stateless-function`) and turned off rules that newly flag existing code (`react/no-array-index-key`, `react/purity`, `react/set-state-in-effect`, `react/static-components`, `jsx-a11y/prefer-tag-over-role`)
+- Reformatted files with the new oxfmt (import ordering, code blocks in Markdown)
+- Simplified `knip.config.ts` by removing entries knip 6 reports as redundant
+
+### Fixed
+
+- Budget loading with sql.js 1.17: the browser build now requests `sql-wasm-browser.wasm`, so the WASM copy plugin ships that file instead of `sql-wasm.wasm`
+
 ## 2026-01-09
 
 ### Added

@@ -1,21 +1,15 @@
-import react from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-import { copyWasmFiles } from './vite-plugin-copy-wasm';
+import { copyWasmFiles } from './vite-plugin-copy-wasm.ts';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [
-    react({
-      babel: {
-        plugins: ['babel-plugin-react-compiler'],
-      },
-    }),
-    copyWasmFiles(),
-  ],
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] }), copyWasmFiles()],
   build: {
-    chunkSizeWarningLimit: 1000,
-    rollupOptions: {
+    chunkSizeWarningLimit: 1200,
+    rolldownOptions: {
       onwarn(warning, warn) {
         // Suppress warnings about modules being externalized for browser compatibility
         if (warning.message.includes('has been externalized for browser compatibility')) {

@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 
 import type { WrappedData } from '../../types';
-
 import { PageContainer } from '../PageContainer';
+
 import styles from './Page.module.css';
 
 interface IntroPageProps {

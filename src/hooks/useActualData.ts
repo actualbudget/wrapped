@@ -1,7 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 
-import type { WrappedData } from '../types';
-
 import {
   initialize,
   getAllTransactionsForYear,
@@ -15,6 +13,7 @@ import {
   shutdown,
   clearBudget,
 } from '../services/fileApi';
+import type { WrappedData } from '../types';
 import { getErrorMessage, isFileApiError } from '../types/errors';
 import { DEFAULT_YEAR } from '../utils/constants';
 import { transformToWrappedData } from '../utils/dataTransform';

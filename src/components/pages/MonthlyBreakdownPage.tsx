@@ -11,11 +11,11 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 
-import type { WrappedData } from '../../types';
-
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
 import { integerToAmount } from '../../services/fileApi';
+import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
+
 import styles from './Page.module.css';
 
 interface MonthlyBreakdownPageProps {
@@ -137,8 +137,8 @@ export function MonthlyBreakdownPage({ data }: MonthlyBreakdownPageProps) {
                   borderRadius: '8px',
                   color: 'white',
                 }}
-                formatter={(value: number | undefined, name: string | undefined) => [
-                  `${data.currencySymbol}${Math.round(value ?? 0).toLocaleString('en-US')}`,
+                formatter={(value, name) => [
+                  `${data.currencySymbol}${Math.round(Number(value ?? 0)).toLocaleString('en-US')}`,
                   name ?? '',
                 ]}
               />

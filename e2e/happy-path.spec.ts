@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
 import { join } from 'path';
+
+import { test, expect } from '@playwright/test';
 
 test.describe('Happy Path - Full App Navigation', () => {
   test('should upload zip file and navigate through all pages', async ({ page }) => {

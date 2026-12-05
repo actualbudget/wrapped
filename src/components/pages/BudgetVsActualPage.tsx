@@ -13,10 +13,10 @@ import {
   TooltipProps,
 } from 'recharts';
 
-import type { WrappedData } from '../../types';
-
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
+import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
+
 import styles from './Page.module.css';
 
 interface BudgetVsActualPageProps {

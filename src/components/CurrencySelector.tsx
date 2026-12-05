@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 
 import { getCurrencySymbolFromCode, CURRENCY_OPTIONS } from '../utils/currency';
+
 import styles from './CurrencySelector.module.css';
 
 interface CurrencySelectorProps {

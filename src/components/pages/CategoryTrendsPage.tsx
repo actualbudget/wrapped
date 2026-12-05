@@ -13,8 +13,8 @@ import {
 } from 'recharts';
 
 import type { WrappedData } from '../../types';
-
 import { PageContainer } from '../PageContainer';
+
 import styles from './Page.module.css';
 
 interface CategoryTrendsPageProps {

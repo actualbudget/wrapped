@@ -8,7 +8,7 @@ to = "/index.html"
 status = 200
 
 [build.environment]
-NODE_VERSION = "18"
+NODE_VERSION = "22"
 
 # Security headers
 [[headers]]

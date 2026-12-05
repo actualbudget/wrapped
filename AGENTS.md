@@ -64,13 +64,16 @@ This document explains how to use the tools and utilities available in the Actua
 ## 2026-01-04
 
 ### Added
+
 - New calendar heatmap visualization component
 - Support for currency override in settings
 
 ### Changed
+
 - Updated data transformation logic to handle transfers more efficiently
 
 ### Fixed
+
 - Resolved issue with off-budget transaction filtering
 ```
 
@@ -386,8 +389,13 @@ Transforms raw transaction data into a structured `WrappedData` object with all 
 **Example:**
 
 ```typescript
+import {
+  getAllTransactionsForYear,
+  getCategories,
+  getPayees,
+  getAccounts,
+} from '../services/fileApi';
 import { transformToWrappedData } from '../utils/dataTransform';
-import { getAllTransactionsForYear, getCategories, getPayees, getAccounts } from '../services/fileApi';
 
 const transactions = await getAllTransactionsForYear(2025);
 const categories = await getCategories();
@@ -401,9 +409,9 @@ const wrappedData = transformToWrappedData(
   accounts,
   2025,
   false, // includeOffBudget
-  true,  // includeBudgetedTransfers (default: true)
+  true, // includeBudgetedTransfers (default: true)
   false, // includeAllTransfers
-  '$'    // currencySymbol
+  '$', // currencySymbol
 );
 
 console.log(wrappedData.totalIncome);
@@ -528,7 +536,7 @@ import {
   getPayees,
   getAccounts,
   shutdown,
-  integerToAmount
+  integerToAmount,
 } from '../services/fileApi';
 
 async function processBudgetFile(file: File) {
@@ -541,7 +549,7 @@ async function processBudgetFile(file: File) {
       getAllTransactionsForYear(2025),
       getCategories(),
       getPayees(),
-      getAccounts()
+      getAccounts(),
     ]);
 
     // Process transactions
@@ -549,7 +557,7 @@ async function processBudgetFile(file: File) {
       .filter(t => t.amount < 0)
       .map(t => ({
         ...t,
-        amount: integerToAmount(Math.abs(t.amount))
+        amount: integerToAmount(Math.abs(t.amount)),
       }));
 
     return { expenses, categories, payees, accounts };

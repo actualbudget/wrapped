@@ -11,6 +11,7 @@ import {
   endOfMonth,
 } from 'date-fns';
 
+import { integerToAmount } from '../services/fileApi';
 import type {
   Transaction,
   MonthlyData,
@@ -33,8 +34,6 @@ import type {
   BudgetComparisonData,
   CategoryBudget,
 } from '../types';
-
-import { integerToAmount } from '../services/fileApi';
 import { DataTransformError, getErrorMessage, isDataTransformError } from '../types/errors';
 import { SAVINGS_MILESTONE_THRESHOLDS, DEFAULT_YEAR, DAYS_PER_MONTH } from './constants';
 

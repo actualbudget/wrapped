@@ -2,10 +2,10 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 
 import type { WrappedData } from '../../types';
-
 import { CalendarHeatmap } from '../charts/CalendarHeatmap';
-import heatmapStyles from '../charts/CalendarHeatmap.module.css';
 import { PageContainer } from '../PageContainer';
+
+import heatmapStyles from '../charts/CalendarHeatmap.module.css';
 import styles from './Page.module.css';
 
 interface CalendarHeatmapPageProps {

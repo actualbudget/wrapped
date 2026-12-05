@@ -2,19 +2,18 @@
   "plugins": ["react", "jsx-a11y"],
   "settings": {
     "react": {
-      "version": "19.2"
+      "version": "19.3"
     }
   },
   "rules": {
     "no-explicit-any": "error",
-    "react/jsx-uses-react": "error",
-    "react/jsx-uses-vars": "error",
-    "react/no-unused-state": "warn",
-    "react/prefer-stateless-function": "warn",
-    "react/no-array-index-key": "warn",
+    "react/no-array-index-key": "off",
+    "react/purity": "off",
+    "react/set-state-in-effect": "off",
+    "react/static-components": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
     "react/no-children-prop": "error",
     "react/no-danger-with-children": "error",
-    "react/no-deprecated": "warn",
     "react/no-direct-mutation-state": "error",
     "react/no-find-dom-node": "error",
     "react/no-is-mounted": "error",

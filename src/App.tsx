@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import styles from './App.module.css';
 import { CategoryIncomeToggle } from './components/CategoryIncomeToggle';
 import { ConnectionForm } from './components/ConnectionForm';
 import { CurrencySelector } from './components/CurrencySelector';
@@ -23,6 +22,8 @@ import { TopPayeesPage } from './components/pages/TopPayeesPage';
 import { SettingsMenu } from './components/SettingsMenu';
 import { useActualData } from './hooks/useActualData';
 import { useLocalStorage } from './hooks/useLocalStorage';
+
+import styles from './App.module.css';
 
 const PAGES = [
   { component: IntroPage, id: 'intro' },

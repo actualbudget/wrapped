@@ -24,7 +24,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a detailed history of changes.
 
 ## Prerequisites
 
-- Node.js 20+ and Yarn 4.12.0+
+- Node.js 22.22.2+ and Yarn 4.19.0+
 - An exported Actual Budget file (zip format)
 
 ## Architecture

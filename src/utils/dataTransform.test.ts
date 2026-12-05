@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
 import type { Transaction, Account, Category } from '../types';
-
 import { transformToWrappedData } from './dataTransform';
 
 // Mock the fileApi function
