@@ -15,7 +15,7 @@ export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 /**
  * Default year for data processing
  */
-export const DEFAULT_YEAR = 2025;
+export const DEFAULT_YEAR = 2026;
 
 /**
  * Average days per month for calculations

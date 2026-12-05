@@ -26,10 +26,10 @@ describe('IntroPage', () => {
   });
 
   it('displays correct year', () => {
-    const mockData = createMockWrappedData({ year: 2025 });
+    const mockData = createMockWrappedData({ year: 2026 });
     render(<IntroPage data={mockData} />);
 
-    expect(screen.getByText('Your 2025 Budget')).toBeInTheDocument();
+    expect(screen.getByText('Your 2026 Budget')).toBeInTheDocument();
   });
 
   it('displays year in review subtitle', () => {
@@ -45,7 +45,7 @@ describe('IntroPage', () => {
       .map((_, i) => ({
         id: `trans-${i}`,
         account: 'acc1',
-        date: '2025-01-01',
+        date: '2026-01-01',
         amount: -1000,
       }));
     const mockData = createMockWrappedData({

@@ -142,7 +142,7 @@ describe('useActualData', () => {
 
       await result.current.fetchData(file);
 
-      expect(mockGetAllTransactionsForYear).toHaveBeenCalledWith(2025);
+      expect(mockGetAllTransactionsForYear).toHaveBeenCalledWith(2026);
       expect(mockGetCategories).toHaveBeenCalled();
       expect(mockGetPayees).toHaveBeenCalled();
       expect(mockGetAccounts).toHaveBeenCalled();
@@ -151,7 +151,7 @@ describe('useActualData', () => {
     it('transforms data with fetched values', async () => {
       const { result } = renderHook(() => useActualData());
       const file = createMockFile();
-      const mockTransactions = [{ id: 't1', account: 'acc1', date: '2025-01-01', amount: -10000 }];
+      const mockTransactions = [{ id: 't1', account: 'acc1', date: '2026-01-01', amount: -10000 }];
       const mockCategories = [{ id: 'cat1', name: 'Test' }];
       const mockPayees = [{ id: 'payee1', name: 'Payee' }];
       const mockAccounts = [{ id: 'acc1', name: 'Account', type: 'checking' }];
@@ -168,7 +168,7 @@ describe('useActualData', () => {
         mockCategories,
         mockPayees,
         mockAccounts,
-        2025, // DEFAULT_YEAR
+        2026, // DEFAULT_YEAR
       );
     });
 
@@ -294,8 +294,8 @@ describe('useActualData', () => {
     it('updates data after refresh', async () => {
       const { result } = renderHook(() => useActualData());
       const file = createMockFile();
-      const initialData = createMockWrappedData({ year: 2025 });
-      const refreshedData = createMockWrappedData({ year: 2025, totalIncome: 99999 });
+      const initialData = createMockWrappedData({ year: 2026 });
+      const refreshedData = createMockWrappedData({ year: 2026, totalIncome: 99999 });
 
       mockTransformToWrappedData.mockReturnValueOnce(initialData);
       await result.current.fetchData(file);

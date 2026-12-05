@@ -28,45 +28,49 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
     0,
   );
 
-  // Get December 2025's value for the connecting point
-  const december2025Value =
-    data.futureProjection.actual2025Data.length > 0
-      ? data.futureProjection.actual2025Data[data.futureProjection.actual2025Data.length - 1]
+  // Series names shown in the legend and tooltip, e.g. "2026 Actual" and "2027 Projected"
+  const actualKey = `${data.year} Actual`;
+  const projectedKey = `${data.year + 1} Projected`;
+
+  // Get December's value for the connecting point
+  const decemberValue =
+    data.futureProjection.actualData.length > 0
+      ? data.futureProjection.actualData[data.futureProjection.actualData.length - 1]
           .cumulativeSavings
       : 0;
 
-  // Prepare 2025 actual data (first 11 months, only actual values)
-  const actual2025Data = data.futureProjection.actual2025Data.slice(0, -1).map(item => ({
+  // Prepare this year's actual data (first 11 months, only actual values)
+  const actualChartData = data.futureProjection.actualData.slice(0, -1).map(item => ({
     month: item.month.substring(0, 3),
     fullMonth: item.month,
-    '2025 Actual': item.cumulativeSavings,
-    '2026 Projected': null as number | null,
+    [actualKey]: item.cumulativeSavings,
+    [projectedKey]: null as number | null,
   }));
 
-  // Add December 2025 as a connecting point with both values equal
-  const december2025Point = {
+  // Add December as a connecting point with both values equal
+  const decemberPoint = {
     month: 'Dec',
     fullMonth: 'December',
-    '2025 Actual': december2025Value,
-    '2026 Projected': december2025Value,
+    [actualKey]: decemberValue,
+    [projectedKey]: decemberValue,
   };
 
-  // Prepare 2026 projected data (all 12 months starting from January 2026)
-  // The data transformation already ensures January 2026 starts at December 2025's value
-  const projected2026Data = data.futureProjection.monthlyProjections.map(projection => ({
+  // Prepare next year's projected data (all 12 months starting from January)
+  // The data transformation already ensures January starts at December's value
+  const projectedData = data.futureProjection.monthlyProjections.map(projection => ({
     month: projection.month.substring(0, 3),
     fullMonth: projection.month,
-    '2025 Actual': null as number | null,
-    '2026 Projected': projection.cumulativeSavings,
+    [actualKey]: null as number | null,
+    [projectedKey]: projection.cumulativeSavings,
   }));
 
   // Combine both datasets with the connecting point
-  const chartData = [...actual2025Data, december2025Point, ...projected2026Data];
+  const chartData = [...actualChartData, decemberPoint, ...projectedData];
 
   // Find milestone points on the chart - map milestones to chart data points
   const milestonePoints = data.savingsMilestones
     .map(milestone => {
-      // Find the month when the milestone was reached by checking actual2025Data
+      // Find the month when the milestone was reached by checking actualData
       const milestoneDate = new Date(milestone.date);
       const monthNames = [
         'Jan',
@@ -85,30 +89,30 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
       const milestoneMonth = monthNames[milestoneDate.getMonth()];
 
       // Find the corresponding data point in chartData where the milestone was reached
-      // Check actual2025Data first, then projected data
+      // Check actualData first, then projected data
       const actualDataPoint = chartData.find(
-        point => point.month === milestoneMonth && point['2025 Actual'] !== null,
+        point => point.month === milestoneMonth && point[actualKey] !== null,
       );
 
       if (actualDataPoint) {
         return {
           ...milestone,
           month: milestoneMonth,
-          value: actualDataPoint['2025 Actual'] ?? 0,
+          value: actualDataPoint[actualKey] ?? 0,
           dataPoint: actualDataPoint,
         };
       }
 
       // If not found in actual data, check projected data
       const projectedDataPoint = chartData.find(
-        point => point.month === milestoneMonth && point['2026 Projected'] !== null,
+        point => point.month === milestoneMonth && point[projectedKey] !== null,
       );
 
       if (projectedDataPoint) {
         return {
           ...milestone,
           month: milestoneMonth,
-          value: projectedDataPoint['2026 Projected'] ?? 0,
+          value: projectedDataPoint[projectedKey] ?? 0,
           dataPoint: projectedDataPoint,
         };
       }
@@ -177,20 +181,20 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
               ))}
               <Line
                 type="monotone"
-                dataKey="2025 Actual"
+                dataKey={actualKey}
                 stroke="#43e97b"
                 strokeWidth={3}
                 dot={(props: {
                   cx?: number;
                   cy?: number;
-                  payload?: { month?: string; '2025 Actual'?: number };
+                  payload?: { month?: string } & Record<string, unknown>;
                 }) => {
                   // Add custom dots for milestone points
                   if (!props.cx || !props.cy) return null;
                   const isMilestone = milestonePoints.some(
                     mp =>
                       mp.dataPoint.month === props.payload?.month &&
-                      Math.abs((props.payload?.['2025 Actual'] ?? 0) - mp.amount) < 500,
+                      Math.abs(Number(props.payload?.[actualKey] ?? 0) - mp.amount) < 500,
                   );
                   if (isMilestone) {
                     return (
@@ -214,21 +218,21 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
               />
               <Line
                 type="monotone"
-                dataKey="2026 Projected"
+                dataKey={projectedKey}
                 stroke="#43e97b"
                 strokeWidth={3}
                 strokeDasharray="5 5"
                 dot={(props: {
                   cx?: number;
                   cy?: number;
-                  payload?: { month?: string; '2026 Projected'?: number };
+                  payload?: { month?: string } & Record<string, unknown>;
                 }) => {
                   // Add custom dots for milestone points on projected line
                   if (!props.cx || !props.cy) return null;
                   const isMilestone = milestonePoints.some(
                     mp =>
                       mp.dataPoint.month === props.payload?.month &&
-                      Math.abs((props.payload?.['2026 Projected'] ?? 0) - mp.amount) < 500,
+                      Math.abs(Number(props.payload?.[projectedKey] ?? 0) - mp.amount) < 500,
                   );
                   if (isMilestone) {
                     return (

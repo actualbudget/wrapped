@@ -1,4 +1,4 @@
-# Actual Budget 2025 Wrapped
+# Actual Budget 2026 Wrapped
 
 A beautiful year-in-review application for your Actual Budget data, styled like Spotify Wrapped. View your income, expenses, top categories, transaction patterns, and more with stunning visualizations and animations.
 
@@ -84,7 +84,7 @@ yarn preview
 ## Usage
 
 1. **Upload Your Budget**: Click "Choose File" and select your exported Actual Budget `.zip` file
-2. **Wait for Processing**: The app will extract and process your 2025 budget data (this happens entirely in your browser)
+2. **Wait for Processing**: The app will extract and process your 2026 budget data (this happens entirely in your browser)
 3. **Adjust Settings** (optional): Click the settings menu (☰) in the top-right corner to:
    - Include/exclude off-budget transactions
    - Include/exclude budgeted transfers (transfers between on-budget and off-budget accounts)
@@ -167,14 +167,14 @@ Your exported budget file is loaded into memory, processed, and never stored per
 
 ### Missing Data
 
-- Ensure you have transactions in 2025
+- Ensure you have transactions in 2026
 - Verify your exported budget file is complete and not corrupted
 - Try re-exporting your budget from Actual Budget
 
 ### Chart Not Displaying
 
 - Check browser console for errors
-- Ensure you have data for the selected year (2025)
+- Ensure you have data for the selected year (2026)
 - Try uploading your budget file again
 
 ### Performance Issues

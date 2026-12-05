@@ -12,7 +12,7 @@ describe('transformToWrappedData', () => {
   const createMockTransaction = (overrides?: Partial<Transaction>): Transaction => ({
     id: 't1',
     account: 'acc1',
-    date: '2025-01-15',
+    date: '2026-01-15',
     amount: -10000, // -$100.00 in cents
     ...overrides,
   });
@@ -34,7 +34,7 @@ describe('transformToWrappedData', () => {
     it('transforms empty transactions array', () => {
       const result = transformToWrappedData([], [], [], []);
 
-      expect(result.year).toBe(2025);
+      expect(result.year).toBe(2026);
       expect(result.totalIncome).toBe(0);
       expect(result.totalExpenses).toBe(0);
       expect(result.netSavings).toBe(0);
@@ -83,12 +83,12 @@ describe('transformToWrappedData', () => {
   });
 
   describe('Date Filtering', () => {
-    it('filters transactions to 2025 only', () => {
+    it('filters transactions to 2026 only', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2024-12-31', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-01', amount: -20000 }),
-        createMockTransaction({ id: 't3', date: '2025-12-31', amount: -30000 }),
-        createMockTransaction({ id: 't4', date: '2026-01-01', amount: -40000 }),
+        createMockTransaction({ id: 't1', date: '2025-12-31', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-01', amount: -20000 }),
+        createMockTransaction({ id: 't3', date: '2026-12-31', amount: -30000 }),
+        createMockTransaction({ id: 't4', date: '2027-01-01', amount: -40000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -99,8 +99,8 @@ describe('transformToWrappedData', () => {
 
     it('handles transactions at year boundaries', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-01T00:00:00Z', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-12-31T23:59:59Z', amount: -20000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-01T00:00:00Z', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-12-31T23:59:59Z', amount: -20000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -112,10 +112,10 @@ describe('transformToWrappedData', () => {
   describe('Monthly Data', () => {
     it('calculates monthly income and expenses', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 50000 }), // Jan income
-        createMockTransaction({ id: 't2', date: '2025-01-20', amount: -30000 }), // Jan expense
-        createMockTransaction({ id: 't3', date: '2025-02-10', amount: 40000 }), // Feb income
-        createMockTransaction({ id: 't4', date: '2025-02-25', amount: -20000 }), // Feb expense
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 50000 }), // Jan income
+        createMockTransaction({ id: 't2', date: '2026-01-20', amount: -30000 }), // Jan expense
+        createMockTransaction({ id: 't3', date: '2026-02-10', amount: 40000 }), // Feb income
+        createMockTransaction({ id: 't4', date: '2026-02-25', amount: -20000 }), // Feb expense
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -134,7 +134,7 @@ describe('transformToWrappedData', () => {
 
     it('handles months with no transactions', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -236,7 +236,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         accounts,
-        2025,
+        2026,
         false,
         true, // includeOnBudgetTransfers = true
         false, // includeAllTransfers = false
@@ -299,7 +299,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         accounts,
-        2025,
+        2026,
         false,
         true, // includeOnBudgetTransfers = true
         false,
@@ -467,7 +467,7 @@ describe('transformToWrappedData', () => {
         categories,
         [],
         [],
-        2025,
+        2026,
         false,
         true,
         false,
@@ -521,9 +521,9 @@ describe('transformToWrappedData', () => {
   describe('Category Trends', () => {
     it('calculates monthly trends for top categories', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', category: 'cat1', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-02-15', category: 'cat1', amount: -20000 }),
-        createMockTransaction({ id: 't3', date: '2025-01-20', category: 'cat2', amount: -30000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', category: 'cat1', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-02-15', category: 'cat1', amount: -20000 }),
+        createMockTransaction({ id: 't3', date: '2026-01-20', category: 'cat2', amount: -30000 }),
       ];
 
       const categories: Category[] = [
@@ -635,7 +635,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         accounts,
-        2025,
+        2026,
         false,
         true, // includeOnBudgetTransfers = true
         false,
@@ -682,7 +682,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         accounts,
-        2025,
+        2026,
         false,
         true, // includeOnBudgetTransfers = true
         false,
@@ -725,7 +725,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         [],
-        2025,
+        2026,
         false,
         true,
         false,
@@ -766,7 +766,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         accounts,
-        2025,
+        2026,
         true, // includeOffBudget = true (needed for off->on transfer)
         true, // includeOnBudgetTransfers = true
         false, // includeAllTransfers = false
@@ -837,10 +837,10 @@ describe('transformToWrappedData', () => {
   describe('Top Months', () => {
     it('calculates top 3 spending months', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-02-15', amount: -50000 }),
-        createMockTransaction({ id: 't3', date: '2025-03-15', amount: -30000 }),
-        createMockTransaction({ id: 't4', date: '2025-04-15', amount: -20000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-02-15', amount: -50000 }),
+        createMockTransaction({ id: 't3', date: '2026-03-15', amount: -30000 }),
+        createMockTransaction({ id: 't4', date: '2026-04-15', amount: -20000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -859,23 +859,23 @@ describe('transformToWrappedData', () => {
     it('creates calendar data for all days in year', () => {
       const result = transformToWrappedData([], [], [], []);
 
-      expect(result.calendarData).toHaveLength(365); // 2025 is not a leap year
+      expect(result.calendarData).toHaveLength(365); // 2026 is not a leap year
     });
 
     it('counts transactions per day', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -20000 }),
-        createMockTransaction({ id: 't3', date: '2025-01-16', amount: -30000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -20000 }),
+        createMockTransaction({ id: 't3', date: '2026-01-16', amount: -30000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
 
-      const jan15 = result.calendarData.find(d => d.date === '2025-01-15');
+      const jan15 = result.calendarData.find(d => d.date === '2026-01-15');
       expect(jan15?.count).toBe(2);
       expect(jan15?.amount).toBe(300);
 
-      const jan16 = result.calendarData.find(d => d.date === '2025-01-16');
+      const jan16 = result.calendarData.find(d => d.date === '2026-01-16');
       expect(jan16?.count).toBe(1);
       expect(jan16?.amount).toBe(300);
     });
@@ -899,7 +899,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         [],
-        2025,
+        2026,
         false,
         false, // includeOnBudgetTransfers = false
         false,
@@ -932,7 +932,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false,
           true, // includeOnBudgetTransfers = true
           false, // includeAllTransfers = false
@@ -965,7 +965,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false,
           false, // includeOnBudgetTransfers = false
           false,
@@ -997,7 +997,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false,
           true, // includeOnBudgetTransfers = true
           false, // includeAllTransfers = false
@@ -1054,7 +1054,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false,
           false, // includeOnBudgetTransfers = false
           true, // includeAllTransfers = true
@@ -1081,14 +1081,14 @@ describe('transformToWrappedData', () => {
         ];
 
         // With includeOffBudget = false, off-budget transactions are excluded
-        const result1 = transformToWrappedData(transactions, [], payees, accounts, 2025, false);
+        const result1 = transformToWrappedData(transactions, [], payees, accounts, 2026, false);
 
         expect(result1.transactionStats.totalCount).toBe(0);
         expect(result1.totalExpenses).toBe(0);
 
         // With includeOffBudget = true, off-budget transactions are included
         // The transfer (off->on) is also included by default (includeOnBudgetTransfers = true)
-        const result2 = transformToWrappedData(transactions, [], payees, accounts, 2025, true);
+        const result2 = transformToWrappedData(transactions, [], payees, accounts, 2026, true);
 
         // Both the regular transaction and the transfer are included
         expect(result2.transactionStats.totalCount).toBe(2);
@@ -1117,7 +1117,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           true,
           false, // includeOnBudgetTransfers = false
           true, // includeAllTransfers = true
@@ -1173,7 +1173,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false,
           false, // includeOnBudgetTransfers = false
           true, // includeAllTransfers = true
@@ -1208,7 +1208,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false,
           false, // includeOnBudgetTransfers = false (but should be treated as true)
           true, // includeAllTransfers = true
@@ -1244,7 +1244,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           true, // includeOffBudget = true (needed for off->on transfers)
           false, // includeOnBudgetTransfers = false
           true, // includeAllTransfers = true
@@ -1278,7 +1278,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           true, // includeOffBudget = true
           false, // includeOnBudgetTransfers = false (excludes ALL transfers)
           false, // includeAllTransfers = false
@@ -1313,7 +1313,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           false, // includeOffBudget = false
           false, // includeOnBudgetTransfers = false
           true, // includeAllTransfers = true (should include ALL transfers including off->off)
@@ -1353,7 +1353,7 @@ describe('transformToWrappedData', () => {
           [],
           payees,
           accounts,
-          2025,
+          2026,
           true, // includeOffBudget = true
           true, // includeOnBudgetTransfers = true
           true, // includeAllTransfers = true
@@ -1467,21 +1467,21 @@ describe('transformToWrappedData', () => {
       const transactions: Transaction[] = [
         createMockTransaction({
           id: 'parent1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: undefined,
           parent_id: undefined,
           amount: -10000, // Parent split - should be excluded
         }),
         createMockTransaction({
           id: 'child1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: 'parent1',
           amount: -5000, // Child split - should be included
         }),
         createMockTransaction({
           id: 'child2',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat2',
           parent_id: 'parent1',
           amount: -5000, // Child split - should be included
@@ -1505,14 +1505,14 @@ describe('transformToWrappedData', () => {
       const transactions: Transaction[] = [
         createMockTransaction({
           id: 'child1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: 'parent1',
           amount: -10000,
         }),
         createMockTransaction({
           id: 'child2',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: 'parent1',
           amount: -20000,
@@ -1533,14 +1533,14 @@ describe('transformToWrappedData', () => {
       const transactions: Transaction[] = [
         createMockTransaction({
           id: 'regular1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: undefined,
           amount: -10000,
         }),
         createMockTransaction({
           id: 'regular2',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat2',
           parent_id: undefined,
           amount: -20000,
@@ -1564,7 +1564,7 @@ describe('transformToWrappedData', () => {
         // Parent split - should be excluded
         createMockTransaction({
           id: 'parent1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: undefined,
           parent_id: undefined,
           amount: -30000,
@@ -1572,14 +1572,14 @@ describe('transformToWrappedData', () => {
         // Child splits - should be included
         createMockTransaction({
           id: 'child1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: 'parent1',
           amount: -10000,
         }),
         createMockTransaction({
           id: 'child2',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat2',
           parent_id: 'parent1',
           amount: -20000,
@@ -1587,7 +1587,7 @@ describe('transformToWrappedData', () => {
         // Regular transaction - should be included
         createMockTransaction({
           id: 'regular1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: undefined,
           amount: -15000,
@@ -1615,7 +1615,7 @@ describe('transformToWrappedData', () => {
         // Parent split - should be excluded
         createMockTransaction({
           id: 'parent1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: undefined,
           parent_id: undefined,
           amount: 50000,
@@ -1623,14 +1623,14 @@ describe('transformToWrappedData', () => {
         // Child split income - should be included
         createMockTransaction({
           id: 'child1',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat1',
           parent_id: 'parent1',
           amount: 30000,
         }),
         createMockTransaction({
           id: 'child2',
-          date: '2025-01-15',
+          date: '2026-01-15',
           category: 'cat2',
           parent_id: 'parent1',
           amount: 20000,
@@ -1677,7 +1677,7 @@ describe('transformToWrappedData', () => {
         [],
         payees,
         accounts,
-        2025,
+        2026,
         false, // includeOffBudget = false
         false, // includeOnBudgetTransfers = false (explicitly disabled)
         false, // includeAllTransfers = false
@@ -1718,7 +1718,7 @@ describe('transformToWrappedData', () => {
         createMockAccount({ id: 'acc2', name: 'Home Value', offbudget: true }),
       ];
 
-      const result = transformToWrappedData(transactions, [], [], accounts, 2025, true);
+      const result = transformToWrappedData(transactions, [], [], accounts, 2026, true);
 
       expect(result.transactionStats.totalCount).toBe(2);
       expect(result.totalExpenses).toBe(300);
@@ -1742,7 +1742,7 @@ describe('transformToWrappedData', () => {
         { id: 'payee3', name: 'Starting Balance' },
       ];
 
-      const result = transformToWrappedData(transactions, [], payees, accounts, 2025, true);
+      const result = transformToWrappedData(transactions, [], payees, accounts, 2026, true);
 
       expect(result.transactionStats.totalCount).toBe(2);
       expect(result.totalExpenses).toBe(300);
@@ -1762,7 +1762,7 @@ describe('transformToWrappedData', () => {
 
     it('handles transactions with missing fields', () => {
       const transactions: Transaction[] = [
-        { id: 't1', account: 'acc1', date: '2025-01-15', amount: -10000 } as Transaction,
+        { id: 't1', account: 'acc1', date: '2026-01-15', amount: -10000 } as Transaction,
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -1791,7 +1791,7 @@ describe('transformToWrappedData', () => {
   describe('Spending Velocity', () => {
     it('calculates daily average spending', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -36500 }), // $365 expense
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -36500 }), // $365 expense
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -1802,8 +1802,8 @@ describe('transformToWrappedData', () => {
 
     it('identifies fastest and slowest spending periods', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-06-15', amount: -50000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-06-15', amount: -50000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -1823,8 +1823,8 @@ describe('transformToWrappedData', () => {
   describe('Day of Week Spending', () => {
     it('calculates spending by day of week', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }), // Wednesday
-        createMockTransaction({ id: 't2', date: '2025-01-18', amount: -20000 }), // Saturday
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }), // Wednesday
+        createMockTransaction({ id: 't2', date: '2026-01-18', amount: -20000 }), // Saturday
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -1836,8 +1836,8 @@ describe('transformToWrappedData', () => {
 
     it('calculates average transaction size per day', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -20000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-14', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-14', amount: -20000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -1914,7 +1914,7 @@ describe('transformToWrappedData', () => {
         [],
         [],
         accounts,
-        2025,
+        2026,
         false,
         true,
         false,
@@ -1935,9 +1935,9 @@ describe('transformToWrappedData', () => {
   describe('Spending Streaks', () => {
     it('calculates longest spending streak', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-01', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-02', amount: -10000 }),
-        createMockTransaction({ id: 't3', date: '2025-01-03', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-01', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-02', amount: -10000 }),
+        createMockTransaction({ id: 't3', date: '2026-01-03', amount: -10000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -1947,8 +1947,8 @@ describe('transformToWrappedData', () => {
 
     it('calculates longest no-spending streak', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-01', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-10', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-01', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-10', amount: -10000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2006,10 +2006,10 @@ describe('transformToWrappedData', () => {
   describe('Quarterly Comparison', () => {
     it('groups monthly data into quarters', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-04-15', amount: -10000 }),
-        createMockTransaction({ id: 't3', date: '2025-07-15', amount: -10000 }),
-        createMockTransaction({ id: 't4', date: '2025-10-15', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-04-15', amount: -10000 }),
+        createMockTransaction({ id: 't3', date: '2026-07-15', amount: -10000 }),
+        createMockTransaction({ id: 't4', date: '2026-10-15', amount: -10000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2023,8 +2023,8 @@ describe('transformToWrappedData', () => {
 
     it('calculates totals per quarter', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-02-15', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-02-15', amount: -10000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2036,8 +2036,8 @@ describe('transformToWrappedData', () => {
   describe('Category Growth', () => {
     it('calculates category growth for top categories', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', category: 'cat1', amount: -10000 }),
-        createMockTransaction({ id: 't2', date: '2025-12-15', category: 'cat1', amount: -20000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', category: 'cat1', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-12-15', category: 'cat1', amount: -20000 }),
       ];
 
       const categories: Category[] = [createMockCategory({ id: 'cat1', name: 'Groceries' })];
@@ -2063,7 +2063,7 @@ describe('transformToWrappedData', () => {
         transactions.push(
           createMockTransaction({
             id: `income-${i}`,
-            date: `2025-${month.toString().padStart(2, '0')}-01`,
+            date: `2026-${month.toString().padStart(2, '0')}-01`,
             amount: 5000000, // $50,000 income per month
           }),
         );
@@ -2071,7 +2071,7 @@ describe('transformToWrappedData', () => {
         transactions.push(
           createMockTransaction({
             id: `expense-${i}`,
-            date: `2025-${month.toString().padStart(2, '0')}-15`,
+            date: `2026-${month.toString().padStart(2, '0')}-15`,
             amount: -1000000, // $10,000 expenses per month
           }),
         );
@@ -2086,8 +2086,8 @@ describe('transformToWrappedData', () => {
 
     it("handles data that doesn't reach milestones", () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 100000 }), // $1,000 income
-        createMockTransaction({ id: 't2', date: '2025-01-16', amount: -50000 }), // $500 expenses
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 100000 }), // $1,000 income
+        createMockTransaction({ id: 't2', date: '2026-01-16', amount: -50000 }), // $500 expenses
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2103,14 +2103,14 @@ describe('transformToWrappedData', () => {
         transactions.push(
           createMockTransaction({
             id: `income-${i}`,
-            date: `2025-${month.toString().padStart(2, '0')}-01`,
+            date: `2026-${month.toString().padStart(2, '0')}-01`,
             amount: 5000000, // $50,000 income per month
           }),
         );
         transactions.push(
           createMockTransaction({
             id: `expense-${i}`,
-            date: `2025-${month.toString().padStart(2, '0')}-15`,
+            date: `2026-${month.toString().padStart(2, '0')}-15`,
             amount: -1000000, // $10,000 expenses per month
           }),
         );
@@ -2128,8 +2128,8 @@ describe('transformToWrappedData', () => {
   describe('Future Projection', () => {
     it('calculates daily averages for projection', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 50000 }), // $500 income
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -30000 }), // $300 expense
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 50000 }), // $500 income
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -30000 }), // $300 expense
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2141,8 +2141,8 @@ describe('transformToWrappedData', () => {
 
     it('projects monthly data for next year', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 50000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -30000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 50000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -30000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2155,8 +2155,8 @@ describe('transformToWrappedData', () => {
 
     it('calculates cumulative savings over time', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 50000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -30000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 50000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -30000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2173,8 +2173,8 @@ describe('transformToWrappedData', () => {
 
     it('calculates months until zero when expenses exceed income', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 10000 }), // $100 income
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -50000 }), // $500 expense
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 10000 }), // $100 income
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -50000 }), // $500 expense
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2187,8 +2187,8 @@ describe('transformToWrappedData', () => {
 
     it('sets monthsUntilZero to null when savings continue growing', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 50000 }), // $500 income
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -10000 }), // $100 expense
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 50000 }), // $500 income
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -10000 }), // $100 expense
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2201,8 +2201,8 @@ describe('transformToWrappedData', () => {
 
     it('calculates projected year end savings', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', amount: 50000 }),
-        createMockTransaction({ id: 't2', date: '2025-01-15', amount: -30000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', amount: 50000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-15', amount: -30000 }),
       ];
 
       const result = transformToWrappedData(transactions, [], [], []);
@@ -2219,7 +2219,7 @@ describe('transformToWrappedData', () => {
   describe('Budget Comparison with Deleted Categories', () => {
     it('formats deleted category names with "Deleted: " prefix', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', category: 'cat1', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', category: 'cat1', amount: -10000 }),
       ];
 
       const categories: Category[] = [
@@ -2235,7 +2235,7 @@ describe('transformToWrappedData', () => {
         categories,
         [],
         [],
-        2025,
+        2026,
         false,
         true,
         false,
@@ -2254,7 +2254,7 @@ describe('transformToWrappedData', () => {
 
     it('includes group tombstone map in budget comparison', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', category: 'cat1', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', category: 'cat1', amount: -10000 }),
       ];
 
       const categories: Category[] = [
@@ -2275,7 +2275,7 @@ describe('transformToWrappedData', () => {
         categories,
         [],
         [],
-        2025,
+        2026,
         false,
         true,
         false,
@@ -2292,7 +2292,7 @@ describe('transformToWrappedData', () => {
 
     it('handles non-deleted categories normally', () => {
       const transactions: Transaction[] = [
-        createMockTransaction({ id: 't1', date: '2025-01-15', category: 'cat1', amount: -10000 }),
+        createMockTransaction({ id: 't1', date: '2026-01-15', category: 'cat1', amount: -10000 }),
       ];
 
       const categories: Category[] = [
@@ -2308,7 +2308,7 @@ describe('transformToWrappedData', () => {
         categories,
         [],
         [],
-        2025,
+        2026,
         false,
         true,
         false,

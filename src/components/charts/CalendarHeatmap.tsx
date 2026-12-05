@@ -1,7 +1,8 @@
-import { format, startOfYear, endOfYear, eachDayOfInterval } from 'date-fns';
+import { format, getDay, startOfYear, endOfYear, eachDayOfInterval } from 'date-fns';
 import { useState } from 'react';
 
 import type { CalendarDay } from '../../types';
+import { DEFAULT_YEAR } from '../../utils/constants';
 
 import styles from './CalendarHeatmap.module.css';
 
@@ -14,7 +15,7 @@ interface CalendarHeatmapProps {
 
 export function CalendarHeatmap({
   data,
-  year = 2025,
+  year = DEFAULT_YEAR,
   viewMode = 'count',
   currencySymbol = '$',
 }: CalendarHeatmapProps) {
@@ -43,9 +44,11 @@ export function CalendarHeatmap({
   const weeks: Array<Array<{ date: Date; day: CalendarDay | null }>> = [];
   let currentWeek: Array<{ date: Date; day: CalendarDay | null }> = [];
 
-  // Prepend 2 transparent blocks to align the calendar
-  currentWeek.push({ date: new Date(), day: null });
-  currentWeek.push({ date: new Date(), day: null });
+  // Prepend transparent blocks so January 1st lands on its weekday (weeks start on Monday)
+  const leadingBlanks = (getDay(yearStart) + 6) % 7;
+  for (let i = 0; i < leadingBlanks; i++) {
+    currentWeek.push({ date: new Date(), day: null });
+  }
 
   allDays.forEach(day => {
     const dayStr = format(day, 'yyyy-MM-dd');
@@ -53,7 +56,7 @@ export function CalendarHeatmap({
 
     currentWeek.push({ date: day, day: dayData });
 
-    // If we've reached 7 days in the current week (including the 2 prepended blocks), start a new week
+    // If we've reached 7 days in the current week (including the prepended blocks), start a new week
     if (currentWeek.length === 7) {
       weeks.push(currentWeek);
       currentWeek = [];
@@ -112,9 +115,8 @@ export function CalendarHeatmap({
                   const isValidDay = day !== null && date >= yearStart && date <= yearEnd;
                   const value = viewMode === 'count' ? day?.count || 0 : day?.amount || 0;
                   const color = isValidDay ? getColor(value) : 'transparent';
-                  const dayKey = day
-                    ? day.date
-                    : format(date, 'yyyy-MM-dd') || `day-${weekIndex}-${dayIndex}`;
+                  // The grid is static, so position is a stable key (placeholder blocks have no real date)
+                  const dayKey = `day-${weekIndex}-${dayIndex}`;
 
                   return (
                     <div

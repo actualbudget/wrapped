@@ -117,13 +117,13 @@ function createMockSpendingStreaks(overrides?: Partial<SpendingStreaks>): Spendi
   return {
     longestSpendingStreak: {
       days: 15,
-      startDate: '2025-03-01',
-      endDate: '2025-03-15',
+      startDate: '2026-03-01',
+      endDate: '2026-03-15',
     },
     longestNoSpendingStreak: {
       days: 5,
-      startDate: '2025-06-10',
-      endDate: '2025-06-14',
+      startDate: '2026-06-10',
+      endDate: '2026-06-14',
     },
     totalSpendingDays: 200,
     totalNoSpendingDays: 165,
@@ -206,13 +206,13 @@ export function createMockSavingsMilestones(overrides?: SavingsMilestone[]): Sav
     {
       milestone: '$10k',
       amount: 10000,
-      date: '2025-04-15',
+      date: '2026-04-15',
       cumulativeSavings: 10000,
     },
     {
       milestone: '$25k',
       amount: 25000,
-      date: '2025-08-20',
+      date: '2026-08-20',
       cumulativeSavings: 25000,
     },
   ];
@@ -226,7 +226,7 @@ export function createMockFutureProjection(
     dailyAverageIncome: 164.38,
     dailyAverageExpenses: 98.63,
     dailyNetSavings: 65.75,
-    actual2025Data: [
+    actualData: [
       { month: 'January', cumulativeSavings: 2000 },
       { month: 'February', cumulativeSavings: 4000 },
       { month: 'March', cumulativeSavings: 6000 },
@@ -334,7 +334,7 @@ export function createMockWrappedData(overrides?: Partial<WrappedData>): Wrapped
   const topMonths = createMockTopMonths(3);
 
   return {
-    year: 2025,
+    year: 2026,
     totalIncome: 60000,
     totalExpenses: 36000,
     netSavings: 24000,

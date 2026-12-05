@@ -18,9 +18,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - oxlint config: removed rules that no longer exist (`react/jsx-uses-react`, `react/jsx-uses-vars`, `react/no-deprecated`, `react/no-unused-state`, `react/prefer-stateless-function`) and turned off rules that newly flag existing code (`react/no-array-index-key`, `react/purity`, `react/set-state-in-effect`, `react/static-components`, `jsx-a11y/prefer-tag-over-role`)
 - Reformatted files with the new oxfmt (import ordering, code blocks in Markdown)
 - Simplified `knip.config.ts` by removing entries knip 6 reports as redundant
+- Wrapped now covers 2026: `DEFAULT_YEAR` is 2026, and the page title, upload form heading, README and docs follow it
+- The upload form heading and `CalendarHeatmap` default year read `DEFAULT_YEAR` instead of a hardcoded year
+- Future Projection chart series are named from the data's year (e.g. "2026 Actual" / "2027 Projected") instead of hardcoded "2025 Actual" / "2026 Projected"
+- Renamed `FutureProjection.actual2025Data` to `actualData`
+- Demo budget (`demo-budget.zip`) dates shifted forward one year so it contains 2026 data; `demo.png` regenerated
+- Test fixtures moved from 2025 to 2026
 
 ### Fixed
 
+- Calendar heatmap alignment is computed from the weekday of January 1st instead of assuming 2025's two leading blank cells
+- Calendar heatmap no longer renders cells with duplicate React keys
 - Budget loading with sql.js 1.17: the browser build now requests `sql-wasm-browser.wasm`, so the WASM copy plugin ships that file instead of `sql-wasm.wasm`
 
 ## 2026-01-09

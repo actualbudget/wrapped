@@ -348,7 +348,7 @@ export function transformToWrappedData(
       }
     });
 
-    // Filter transactions for 2025 and exclude transfers, off-budget (conditionally), and starting balance
+    // Filter transactions for the selected year and exclude transfers, off-budget (conditionally), and starting balance
     const yearTransactions = transactions.filter(t => {
       const date = parseISO(t.date);
       if (date < yearStart || date > yearEnd) {
@@ -1216,9 +1216,9 @@ export function transformToWrappedData(
     const dailyAverageExpenses = totalDays > 0 ? totalExpenses / totalDays : 0;
     const dailyNetSavings = dailyAverageIncome - dailyAverageExpenses;
 
-    // Calculate actual 2025 cumulative savings by month
+    // Calculate actual cumulative savings by month
     let actualCumulativeSavings = 0;
-    const actual2025Data = monthlyData.map(monthData => {
+    const actualData = monthlyData.map(monthData => {
       actualCumulativeSavings += monthData.netSavings;
       return {
         month: monthData.month,
@@ -1226,12 +1226,10 @@ export function transformToWrappedData(
       };
     });
 
-    // Project next 12 months (2026)
-    // Start from December 2025's cumulative savings (last actual month)
-    const december2025CumulativeSavings =
-      actual2025Data.length > 0
-        ? actual2025Data[actual2025Data.length - 1].cumulativeSavings
-        : netSavings;
+    // Project the next 12 months (the following year)
+    // Start from December's cumulative savings (last actual month)
+    const decemberCumulativeSavings =
+      actualData.length > 0 ? actualData[actualData.length - 1].cumulativeSavings : netSavings;
 
     const nextYearMonths = [
       'January',
@@ -1248,7 +1246,7 @@ export function transformToWrappedData(
       'December',
     ];
     const daysPerMonth = DAYS_PER_MONTH;
-    let cumulativeSavings = december2025CumulativeSavings; // Start from December 2025
+    let cumulativeSavings = decemberCumulativeSavings; // Start from December
     let monthsUntilZero: number | null = null;
 
     const monthlyProjections = nextYearMonths.map((month, index) => {
@@ -1256,12 +1254,12 @@ export function transformToWrappedData(
       const projectedExpenses = dailyAverageExpenses * daysPerMonth;
       const projectedNetSavings = projectedIncome - projectedExpenses;
 
-      // For January 2026, keep the same value as December 2025 (no change yet)
+      // For next January, keep the same value as December (no change yet)
       // For subsequent months, add the projected net savings
       if (index > 0) {
         cumulativeSavings += projectedNetSavings;
       }
-      // For index 0 (January), cumulativeSavings stays at december2025CumulativeSavings
+      // For index 0 (January), cumulativeSavings stays at decemberCumulativeSavings
 
       // Find when savings reach zero (only set once)
       if (monthsUntilZero === null && cumulativeSavings <= 0 && index > 0) {
@@ -1283,7 +1281,7 @@ export function transformToWrappedData(
       dailyAverageIncome,
       dailyAverageExpenses,
       dailyNetSavings,
-      actual2025Data,
+      actualData,
       monthlyProjections,
       monthsUntilZero,
       projectedYearEndSavings,
@@ -1332,7 +1330,7 @@ export function transformToWrappedData(
       topMonths,
       calendarData,
       fetchedAt: new Date(),
-      allTransactions: yearTransactions, // Store transactions for filtering (2025 only)
+      allTransactions: yearTransactions, // Store transactions for filtering (selected year only)
       allCategories: categories, // Store all categories for transfer detection
       spendingVelocity,
       dayOfWeekSpending,

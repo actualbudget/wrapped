@@ -117,7 +117,7 @@ describe('FutureProjectionPage', () => {
   it('renders reference lines for savings milestones when they exist', () => {
     const mockData = createMockWrappedData({
       savingsMilestones: createMockSavingsMilestones([
-        { milestone: '$10k', amount: 10000, date: '2025-04-15', cumulativeSavings: 10000 },
+        { milestone: '$10k', amount: 10000, date: '2026-04-15', cumulativeSavings: 10000 },
       ]),
     });
     render(<FutureProjectionPage data={mockData} />);

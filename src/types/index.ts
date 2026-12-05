@@ -139,7 +139,7 @@ export interface FutureProjection {
   dailyAverageIncome: number;
   dailyAverageExpenses: number;
   dailyNetSavings: number;
-  actual2025Data: Array<{
+  actualData: Array<{
     month: string;
     cumulativeSavings: number;
   }>;

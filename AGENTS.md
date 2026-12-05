@@ -170,7 +170,7 @@ Retrieves all transactions for a specific year across all accounts.
 
 **Parameters:**
 
-- `year`: The year (e.g., 2025)
+- `year`: The year (e.g., 2026)
 
 **Returns:** Array of Transaction objects with full details including payee names, category names, and tombstone flags.
 
@@ -179,8 +179,8 @@ Retrieves all transactions for a specific year across all accounts.
 ```typescript
 import { getAllTransactionsForYear } from '../services/fileApi';
 
-const transactions2025 = await getAllTransactionsForYear(2025);
-const expenses = transactions2025.filter(t => t.amount < 0);
+const transactions2026 = await getAllTransactionsForYear(2026);
+const expenses = transactions2026.filter(t => t.amount < 0);
 ```
 
 **Note:** This function returns all transactions. Filtering (transfers, off-budget transactions, and starting balances) is handled by `transformToWrappedData()`.
@@ -360,7 +360,7 @@ Transforms raw transaction data into a structured `WrappedData` object with all 
 - `categories`: Array of Category objects
 - `payees`: Array of Payee objects
 - `accounts`: Array of Account objects
-- `year`: Optional year number (defaults to 2025)
+- `year`: Optional year number (defaults to 2026)
 - `includeOffBudget`: Optional boolean to include off-budget transactions (defaults to `false`)
 - `includeBudgetedTransfers`: Optional boolean to include transfers between on-budget and off-budget accounts (on→off or off→on) (defaults to `true`). When `true` but `includeAllTransfers` is `false`, excludes transfers between two on-budget accounts (on→on) and transfers between two off-budget accounts (off→off). When `false`, excludes ALL transfers
 - `includeAllTransfers`: Optional boolean to include all transfers including between two on-budget accounts and between two off-budget accounts (defaults to `false`). When `true`, automatically enables `includeBudgetedTransfers` and includes ALL transfer types
@@ -397,7 +397,7 @@ import {
 } from '../services/fileApi';
 import { transformToWrappedData } from '../utils/dataTransform';
 
-const transactions = await getAllTransactionsForYear(2025);
+const transactions = await getAllTransactionsForYear(2026);
 const categories = await getCategories();
 const payees = await getPayees();
 const accounts = await getAccounts();
@@ -407,7 +407,7 @@ const wrappedData = transformToWrappedData(
   categories,
   payees,
   accounts,
-  2025,
+  2026,
   false, // includeOffBudget
   true, // includeBudgetedTransfers (default: true)
   false, // includeAllTransfers
@@ -421,7 +421,7 @@ console.log(wrappedData.monthlyData);
 
 **Important Notes:**
 
-- Automatically filters transactions to the specified year (defaults to 2025)
+- Automatically filters transactions to the specified year (defaults to 2026)
 - **Transfer Filtering**:
   - By default (`includeBudgetedTransfers = true`, `includeAllTransfers = false`): Includes transfers between on-budget and off-budget accounts (on→off or off→on). Excludes transfers between two on-budget accounts (on→on) and transfers between two off-budget accounts (off→off)
   - When `includeBudgetedTransfers = false`: Excludes ALL transfers regardless of account types
@@ -546,7 +546,7 @@ async function processBudgetFile(file: File) {
 
     // Fetch data
     const [transactions, categories, payees, accounts] = await Promise.all([
-      getAllTransactionsForYear(2025),
+      getAllTransactionsForYear(2026),
       getCategories(),
       getPayees(),
       getAccounts(),

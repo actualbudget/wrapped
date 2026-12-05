@@ -443,7 +443,7 @@ describe('fileApi', () => {
 
   describe('getAllTransactionsForYear', () => {
     it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getAllTransactionsForYear(2025)).rejects.toThrow(DatabaseError);
+      await expect(getAllTransactionsForYear(2026)).rejects.toThrow(DatabaseError);
     });
 
     it('returns transactions for all accounts', async () => {
@@ -469,7 +469,7 @@ describe('fileApi', () => {
         .mockReturnValueOnce({
           id: 't1',
           account: '1',
-          date: 20250115,
+          date: 20260115,
           amount: -10000,
           category: 'cat1',
           notes: null,
@@ -478,7 +478,7 @@ describe('fileApi', () => {
           reconciled: 0,
         });
 
-      const transactions = await getAllTransactionsForYear(2025);
+      const transactions = await getAllTransactionsForYear(2026);
 
       expect(transactions.length).toBeGreaterThanOrEqual(0);
     });
