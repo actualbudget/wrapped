@@ -1,6 +1,13 @@
 import JSZip from 'jszip';
 
-import type { Transaction, Account, BudgetAmount, Category } from '../types';
+import type {
+  Transaction,
+  Account,
+  AccountBalance,
+  BudgetAmount,
+  BudgetType,
+  Category,
+} from '../types';
 import {
   DatabaseError,
   FileValidationError,
@@ -490,6 +497,12 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
   }
 
   try {
+    // Envelope budgets live in zero_budgets, tracking budgets in reflect_budgets
+    const tracking = (await getBudgetType()) === 'tracking';
+    const budgetTable = tracking ? 'reflect_budgets' : 'zero_budgets';
+    // A tracking budget also holds expected income, which is not a spending budget
+    const incomeCategoryIds = tracking ? getIncomeCategoryIds() : new Set<string>();
+
     // Actual Budget uses zero_budgets table with:
     // - month: INTEGER in YYYYMM format (e.g., 202501 for January 2025)
     // - category: TEXT (UUID matching category IDs)
@@ -498,8 +511,7 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
     const yearEnd = year * 100 + 12; // e.g., 202512
 
     // Query zero_budgets table directly with parameterized query
-    const sql =
-      'SELECT month, category, amount, carryover FROM zero_budgets WHERE month >= ? AND month <= ?';
+    const sql = `SELECT month, category, amount, carryover FROM ${budgetTable} WHERE month >= ? AND month <= ?`;
     const budgetRows = query(sql, [yearStart, yearEnd]);
 
     // Month names for conversion
@@ -534,6 +546,9 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
 
       // Skip if missing required data (a zero budget still matters when it rolls over)
       if (!categoryId || !monthInt || (amount === 0 && !carryover)) {
+        continue;
+      }
+      if (incomeCategoryIds.has(categoryId)) {
         continue;
       }
 
@@ -577,6 +592,197 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
     // If budget data fetch fails (e.g., table doesn't exist), return empty array
     // This allows graceful degradation - the page will show "No budget data available"
     console.warn('Failed to fetch budget data:', error);
+    return [];
+  }
+}
+
+/**
+ * Which kind of budget the file uses. Actual stores this in the `budgetType` preference:
+ * "rollover"/"envelope" for envelope budgeting (the default) and "report"/"tracking" for
+ * tracking budgets.
+ */
+export async function getBudgetType(): Promise<BudgetType> {
+  if (!db) {
+    throw new DatabaseError('Database not loaded. Call initialize() first.');
+  }
+
+  try {
+    const results = query("SELECT value FROM preferences WHERE id = 'budgetType'");
+    const value = results.length > 0 ? String(results[0].value || '').toLowerCase() : '';
+    return value === 'report' || value === 'tracking' ? 'tracking' : 'envelope';
+  } catch {
+    return 'envelope';
+  }
+}
+
+function getIncomeCategoryIds(): Set<string> {
+  try {
+    return new Set(query('SELECT id FROM categories WHERE is_income = 1').map(c => String(c.id)));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Follow a merged category through category_mapping to the category it ended up in */
+function resolveMergedCategory(categoryId: string, mappings: Map<string, string>): string {
+  let resolved = categoryId;
+  const visited = new Set<string>();
+  while (mappings.has(resolved) && !visited.has(resolved)) {
+    visited.add(resolved);
+    resolved = mappings.get(resolved)!;
+  }
+  return resolved;
+}
+
+/**
+ * What each category had left over (or, with rollover on, was overspent by) at the end of
+ * the year before `year`, in currency units. This is the balance a category starts January
+ * with, worked out by replaying every earlier month of budgeting and spending.
+ */
+export async function getBudgetCarryIn(year: number): Promise<Map<string, number>> {
+  if (!db) {
+    throw new DatabaseError('Database not loaded. Call initialize() first.');
+  }
+
+  const carryIn = new Map<string, number>();
+  try {
+    const tracking = (await getBudgetType()) === 'tracking';
+    const budgetTable = tracking ? 'reflect_budgets' : 'zero_budgets';
+    const firstMonthOfYear = year * 100 + 1;
+    const incomeCategoryIds = getIncomeCategoryIds();
+    const mappings = await getCategoryMappings();
+
+    // categoryId -> month (YYYYMM) -> { budgeted, spent, carryover }
+    const history = new Map<
+      string,
+      Map<number, { budgeted: number; spent: number; carryover: boolean }>
+    >();
+    const entry = (categoryId: string, month: number) => {
+      if (!history.has(categoryId)) {
+        history.set(categoryId, new Map());
+      }
+      const months = history.get(categoryId)!;
+      if (!months.has(month)) {
+        months.set(month, { budgeted: 0, spent: 0, carryover: false });
+      }
+      return months.get(month)!;
+    };
+
+    query(`SELECT month, category, amount, carryover FROM ${budgetTable} WHERE month < ?`, [
+      firstMonthOfYear,
+    ]).forEach(row => {
+      const categoryId = String(row.category || '');
+      const month = Number(row.month || 0);
+      if (!categoryId || !month || incomeCategoryIds.has(categoryId)) return;
+      const cell = entry(categoryId, month);
+      cell.budgeted += Number(row.amount || 0);
+      cell.carryover = cell.carryover || Number(row.carryover || 0) === 1;
+    });
+
+    // Budgets only count transactions in on-budget accounts. Split parents are left out
+    // because their children carry the categories.
+    query(
+      `SELECT t.category AS category, CAST(t.date / 100 AS INTEGER) AS month, SUM(t.amount) AS amount
+       FROM transactions t
+       JOIN accounts a ON a.id = t.acct
+       WHERE t.tombstone = 0 AND t.isParent = 0 AND a.offbudget = 0
+         AND t.category IS NOT NULL AND t.date < ?
+       GROUP BY t.category, month`,
+      [firstMonthOfYear * 100],
+    ).forEach(row => {
+      const categoryId = resolveMergedCategory(String(row.category || ''), mappings);
+      const month = Number(row.month || 0);
+      if (!categoryId || !month || incomeCategoryIds.has(categoryId)) return;
+      entry(categoryId, month).spent += Number(row.amount || 0);
+    });
+
+    history.forEach((months, categoryId) => {
+      const first = Math.min(...months.keys());
+      let balance = 0;
+      for (let month = first; month < firstMonthOfYear;) {
+        const cell = months.get(month);
+        const available = balance + (cell?.budgeted || 0) + (cell?.spent || 0);
+        // Envelope budgets always keep leftover money, and keep overspending only with
+        // rollover on. Tracking budgets carry a balance over only with rollover on.
+        const carries = cell?.carryover || (!tracking && available > 0);
+        balance = carries ? available : 0;
+        month = month % 100 === 12 ? month + 89 : month + 1;
+      }
+      if (balance !== 0) {
+        carryIn.set(categoryId, integerToAmount(balance));
+      }
+    });
+  } catch (error) {
+    console.warn('Failed to work out budget balances carried in:', error);
+    return new Map();
+  }
+  return carryIn;
+}
+
+/**
+ * Years that have any transactions, newest first
+ */
+export async function getAvailableYears(): Promise<number[]> {
+  if (!db) {
+    throw new DatabaseError('Database not loaded. Call initialize() first.');
+  }
+
+  try {
+    return query(
+      `SELECT DISTINCT CAST(date / 10000 AS INTEGER) AS year
+       FROM transactions WHERE tombstone = 0 AND date IS NOT NULL ORDER BY year DESC`,
+    )
+      .map(row => Number(row.year))
+      .filter(year => year > 1900);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Balance of every account at the start and end of a year, in currency units. These are
+ * plain balances, the same figures Actual's own net worth report shows.
+ *
+ * `addedBalance` is the part of the year's change that came from starting balances dated
+ * inside the year, i.e. accounts added to the budget part-way through. It cannot be known
+ * whether such an account is new money (a loan just taken out) or money that already
+ * existed (a pension only now being tracked), so it is reported separately, not guessed at.
+ */
+export async function getAccountBalances(year: number): Promise<AccountBalance[]> {
+  if (!db) {
+    throw new DatabaseError('Database not loaded. Call initialize() first.');
+  }
+
+  try {
+    const start = year * 10000 + 101;
+    const end = year * 10000 + 1231;
+    const rows = query(
+      `SELECT a.id AS id, a.name AS name, a.offbudget AS offbudget, a.closed AS closed,
+         COALESCE(SUM(CASE WHEN t.date < ? THEN t.amount ELSE 0 END), 0) AS opening,
+         COALESCE(SUM(CASE WHEN t.date <= ? THEN t.amount ELSE 0 END), 0) AS closing,
+         COALESCE(SUM(CASE WHEN t.date >= ? AND t.date <= ?
+           AND (t.starting_balance_flag = 1 OR LOWER(p.name) = 'starting balance')
+           THEN t.amount ELSE 0 END), 0) AS added
+       FROM accounts a
+       LEFT JOIN transactions t ON t.acct = a.id AND t.tombstone = 0 AND t.isParent = 0
+       LEFT JOIN payee_mapping pm ON pm.id = t.description
+       LEFT JOIN payees p ON p.id = pm.targetId
+       WHERE a.tombstone = 0
+       GROUP BY a.id
+       ORDER BY a.sort_order`,
+      [start, end, start, end],
+    );
+    return rows.map(row => ({
+      accountId: String(row.id),
+      accountName: String(row.name),
+      offbudget: row.offbudget === 1,
+      closed: row.closed === 1,
+      opening: integerToAmount(Number(row.opening || 0)),
+      closing: integerToAmount(Number(row.closing || 0)),
+      addedBalance: integerToAmount(Number(row.added || 0)),
+    }));
+  } catch (error) {
+    console.warn('Failed to fetch account balances:', error);
     return [];
   }
 }

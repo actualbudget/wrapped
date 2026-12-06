@@ -185,6 +185,13 @@ const expenses = transactions2026.filter(t => t.amount < 0);
 
 **Note:** This function returns all transactions. Filtering (transfers, off-budget transactions, and starting balances) is handled by `transformToWrappedData()`.
 
+### Year, balance and budget queries
+
+- `getAvailableYears(): Promise<number[]>`: years that have transactions, newest first
+- `getAccountBalances(year): Promise<AccountBalance[]>`: each account's balance at the start and end of the year. These are plain balances, matching Actual's net worth report. `addedBalance` is the part of the change that came from starting balances dated inside the year (accounts added part-way through), reported separately because it may or may not be new money
+- `getBudgetType(): Promise<'envelope' | 'tracking'>`: from the `budgetType` preference (`rollover`/`envelope` or `report`/`tracking`)
+- `getBudgetedAmounts(year)`: reads `zero_budgets` for envelope budgets and `reflect_budgets` for tracking budgets (income categories skipped)
+- `getBudgetCarryIn(year): Promise<Map<string, number>>`: what each category had left at the end of the previous year, found by replaying every earlier month
 ### `integerToAmount(amount: number): number`
 
 Utility function to convert integer amounts (stored as cents) to decimal amounts (dollars).
@@ -382,6 +389,8 @@ Transforms raw transaction data into a structured `WrappedData` object with all 
 - `currencySymbol`: Optional currency symbol string (defaults to `'$'`)
 - `budgetData`: Optional array of budget data for budget comparison
 - `groupSortOrders`: Optional map of category group sort orders
+- `groupTombstones`, `includeIncomeInCategories`: see the hook's filter parameters
+- `options`: Optional `{ budgetCarryIn?: Map<string, number>; budgetType?: 'envelope' | 'tracking' }`. `budgetCarryIn` is each category's balance at the end of the previous year (from `getBudgetCarryIn`); `budgetType` selects the carry-over rule
 
 **Returns:** `WrappedData` object containing:
 

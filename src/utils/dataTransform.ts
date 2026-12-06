@@ -34,10 +34,19 @@ import type {
   FutureProjection,
   BudgetAmount,
   BudgetComparisonData,
+  BudgetType,
   CategoryBudget,
 } from '../types';
 import { DataTransformError, getErrorMessage, isDataTransformError } from '../types/errors';
 import { SAVINGS_MILESTONE_THRESHOLDS, DEFAULT_YEAR, DAYS_PER_MONTH } from './constants';
+
+/** Extra inputs that only some callers have */
+export interface TransformOptions {
+  /** Category balances brought in from the end of the previous year (categoryId -> amount) */
+  budgetCarryIn?: Map<string, number>;
+  /** Envelope budgets keep leftover money month to month; tracking budgets do not */
+  budgetType?: BudgetType;
+}
 
 // Use DEFAULT_YEAR constant instead of hardcoded value
 const MONTHS = [
@@ -77,6 +86,8 @@ function calculateBudgetComparison(
   accountIdToName: Map<string, string>,
   categoryIdToTombstone: Map<string, boolean>,
   groupNameToTombstone: Map<string, boolean>,
+  budgetCarryIn: Map<string, number> = new Map(),
+  budgetType: BudgetType = 'envelope',
 ): BudgetComparisonData | undefined {
   if (!budgetData || budgetData.length === 0) {
     return undefined;
@@ -232,7 +243,9 @@ function calculateBudgetComparison(
       const actualMapForCategory = actualSpendingMap.get(categoryId) || new Map();
 
       // Calculate monthly budgets with carry forward logic
-      let carryForwardFromPrevious = 0; // Carry forward from previous month
+      // January starts with whatever the category had left at the end of last year
+      const carryIn = budgetCarryIn.get(categoryId) || 0;
+      let carryForwardFromPrevious = carryIn;
       const monthlyBudgets = MONTHS.map(monthName => {
         const budgetedAmount = budgetMapForCategory.get(monthName) || 0;
         const actualAmount = actualMapForCategory.get(monthName) || 0;
@@ -242,10 +255,12 @@ function calculateBudgetComparison(
         const variance = actualAmount - effectiveBudget; // Variance against effective budget
         const variancePercentage = effectiveBudget !== 0 ? (variance / effectiveBudget) * 100 : 0;
 
-        // Leftover money always carries into next month. Overspending only carries over
-        // when the category has "rollover overspending" switched on for this month.
-        const rollsOverNegative = rolloverOverspending.has(`${categoryId}:${monthName}`);
-        carryForwardFromPrevious = remaining > 0 || rollsOverNegative ? remaining : 0;
+        // Envelope budgets always carry leftover money into next month, and carry
+        // overspending only when the category has rollover switched on for this month.
+        // Tracking budgets carry a balance either way only with rollover switched on.
+        const rollsOver = rolloverOverspending.has(`${categoryId}:${monthName}`);
+        const keepsLeftover = budgetType === 'envelope' && remaining > 0;
+        carryForwardFromPrevious = keepsLeftover || rollsOver ? remaining : 0;
 
         return {
           month: monthName,
@@ -272,6 +287,7 @@ function calculateBudgetComparison(
         categoryName,
         categoryGroup,
         monthlyBudgets,
+        carryIn,
         totalBudgeted,
         totalActual,
         totalVariance,
@@ -341,6 +357,7 @@ export function transformToWrappedData(
   groupSortOrders: Map<string, number> = new Map(),
   groupTombstones: Map<string, boolean> = new Map(),
   includeIncomeInCategories: boolean = true, // Default to true (new net calculation mode)
+  options: TransformOptions = {},
 ): WrappedData {
   try {
     const yearStart = startOfYear(new Date(year, 0, 1));
@@ -1370,6 +1387,8 @@ export function transformToWrappedData(
       accountIdToName,
       categoryIdToTombstone,
       groupTombstones,
+      options.budgetCarryIn,
+      options.budgetType,
     );
 
     // Add group sort orders to budget comparison if available

@@ -1696,6 +1696,74 @@ describe('transformToWrappedData', () => {
     });
   });
 
+  describe('Budget balances and budget types', () => {
+    const categories = [{ id: 'holiday', name: 'Holiday', is_income: false }];
+    const spend = (month: string, amount: number) =>
+      createMockTransaction({
+        id: `t-${month}`,
+        date: `2026-${month}-10`,
+        category: 'holiday',
+        amount,
+      });
+    const budget = (month: string, budgetedAmount: number, carryover = false) => ({
+      categoryId: 'holiday',
+      month,
+      budgetedAmount,
+      carryover,
+    });
+    const run = (
+      transactions: Transaction[],
+      budgets: ReturnType<typeof budget>[],
+      options: Parameters<typeof transformToWrappedData>[13],
+    ) =>
+      transformToWrappedData(
+        transactions,
+        categories,
+        [],
+        [],
+        2026,
+        false,
+        true,
+        false,
+        '$',
+        budgets,
+        new Map(),
+        new Map(),
+        true,
+        options,
+      ).budgetComparison!.categoryBudgets[0];
+
+    it('starts January with the balance left at the end of last year', () => {
+      const result = run([spend('01', -150000)], [budget('January', 500)], {
+        budgetCarryIn: new Map([['holiday', 1200]]),
+      });
+
+      expect(result.carryIn).toBe(1200);
+      expect(result.monthlyBudgets[0]).toMatchObject({
+        carryForward: 1200,
+        effectiveBudget: 1700,
+        remaining: 200,
+      });
+      // The year's totals still compare this year's spending with this year's budget
+      expect(result.totalBudgeted).toBe(500);
+      expect(result.totalVariance).toBe(1000);
+    });
+
+    it('does not keep leftover money in a tracking budget unless rollover is on', () => {
+      const budgets = [budget('January', 500), budget('February', 500)];
+      const envelope = run([spend('01', -10000)], budgets, { budgetType: 'envelope' });
+      const tracking = run([spend('01', -10000)], budgets, { budgetType: 'tracking' });
+      const trackingWithRollover = run(
+        [spend('01', -10000)],
+        [budget('January', 500, true), budget('February', 500)],
+        { budgetType: 'tracking' },
+      );
+
+      expect(envelope.monthlyBudgets[1].carryForward).toBe(400);
+      expect(tracking.monthlyBudgets[1].carryForward).toBe(0);
+      expect(trackingWithRollover.monthlyBudgets[1].carryForward).toBe(400);
+    });
+  });
   describe('Split transactions paid partly to another account', () => {
     it('counts the children once and not the parent, even when the parent is a transfer', () => {
       const accounts: Account[] = [

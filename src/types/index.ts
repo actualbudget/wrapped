@@ -161,6 +161,67 @@ export interface BudgetAmount {
   carryover?: boolean; // Actual's "rollover overspending" flag for this category and month
 }
 
+export type BudgetType = 'envelope' | 'tracking';
+
+export interface AccountBalance {
+  accountId: string;
+  accountName: string;
+  offbudget: boolean;
+  closed: boolean;
+  opening: number; // Balance at the start of the year
+  closing: number; // Balance at the end of the year
+  addedBalance: number; // Starting balances dated inside the year (account added part-way through)
+}
+
+export interface NetWorthData {
+  opening: number;
+  closing: number;
+  change: number;
+  changePercentage: number | null; // null when the opening figure is zero or negative
+  onBudgetChange: number;
+  offBudgetChange: number;
+  /** Starting balances of accounts added during the year, already part of `change` */
+  addedDuringYear: number;
+  accounts: Array<AccountBalance & { change: number }>; // Largest change first
+}
+
+export interface YearComparisonCategory {
+  categoryId: string;
+  categoryName: string;
+  current: number;
+  previous: number;
+  change: number;
+  percentageChange: number | null; // null when there was no spending last year
+}
+
+export interface YearComparison {
+  previousYear: number;
+  /** True when the current year is unfinished and last year is cut off at the same date */
+  samePeriod: boolean;
+  income: { current: number; previous: number; change: number; percentageChange: number | null };
+  expenses: { current: number; previous: number; change: number; percentageChange: number | null };
+  netSavings: { current: number; previous: number; change: number };
+  savingsRate: { current: number; previous: number; change: number }; // change in percentage points
+  monthly: Array<{ month: string; current: number; previous: number }>; // Spending by month
+  biggestIncreases: YearComparisonCategory[];
+  biggestDecreases: YearComparisonCategory[];
+}
+
+export interface RecurringPayment {
+  payee: string;
+  monthlyAmount: number; // Typical amount per payment
+  months: number; // Number of months it was paid in
+  total: number; // Total paid over the year
+}
+
+export interface Highlights {
+  biggestPurchase: { payee: string; category: string; amount: number; date: string } | null;
+  mostExpensiveDay: { date: string; amount: number; transactionCount: number } | null;
+  recurringPayments: RecurringPayment[]; // Largest yearly total first
+  recurringTotal: number;
+  personality: { title: string; description: string };
+}
+
 export interface CategoryBudget {
   categoryId: string;
   categoryName: string;
@@ -175,6 +236,7 @@ export interface CategoryBudget {
     variance: number; // actualAmount - effectiveBudget
     variancePercentage: number;
   }>;
+  carryIn?: number; // Balance brought in from the end of the previous year
   totalBudgeted: number;
   totalActual: number;
   totalVariance: number;
@@ -225,5 +287,9 @@ export interface WrappedData {
   savingsMilestones: SavingsMilestone[];
   futureProjection: FutureProjection;
   budgetComparison?: BudgetComparisonData;
+  allCategorySpending?: CategorySpending[]; // Every category, not just the top ten
+  highlights?: Highlights;
+  netWorth?: NetWorthData; // Added by useActualData from account balances
+  yearComparison?: YearComparison; // Added by useActualData when last year has data
   currencySymbol: string; // Currency symbol from preferences table (defaults to "$")
 }

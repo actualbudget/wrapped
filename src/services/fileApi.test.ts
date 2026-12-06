@@ -15,6 +15,10 @@ import {
   getAllTransactionsForYear,
   getCategoryGroupTombstones,
   getCategoryMappings,
+  getAccountBalances,
+  getAvailableYears,
+  getBudgetCarryIn,
+  getBudgetType,
   shutdown,
   clearBudget,
   integerToAmount,
@@ -523,6 +527,128 @@ describe('fileApi', () => {
       const error = new FileValidationError('Test error');
       expect(isFileValidationError(error)).toBe(true);
       expect(isDatabaseError(error)).toBe(false);
+    });
+  });
+
+  describe('year, balance and budget queries', () => {
+    // Answer each query from the first matching SQL fragment
+    const answerQueries = (answers: Array<[string, Record<string, unknown>[]]>) => {
+      mockDatabase.prepare.mockImplementation((sql: string) => {
+        const rows = [...(answers.find(([fragment]) => sql.includes(fragment))?.[1] || [])];
+        return {
+          bind: vi.fn(),
+          step: () => rows.length > 0,
+          getAsObject: () => rows.shift(),
+          free: vi.fn(),
+        };
+      });
+    };
+
+    beforeEach(async () => {
+      const file = createMockFile();
+      Object.defineProperty(file, 'size', { value: 1000, writable: false });
+      await initialize(file);
+    });
+
+    it('lists the years that have transactions', async () => {
+      answerQueries([['DISTINCT', [{ year: 2026 }, { year: 2025 }, { year: 0 }]]]);
+
+      expect(await getAvailableYears()).toEqual([2026, 2025]);
+    });
+
+    it('reads the budget type, defaulting to envelope', async () => {
+      answerQueries([]);
+      expect(await getBudgetType()).toBe('envelope');
+
+      answerQueries([["id = 'budgetType'", [{ value: 'rollover' }]]]);
+      expect(await getBudgetType()).toBe('envelope');
+
+      answerQueries([["id = 'budgetType'", [{ value: 'report' }]]]);
+      expect(await getBudgetType()).toBe('tracking');
+
+      answerQueries([["id = 'budgetType'", [{ value: 'tracking' }]]]);
+      expect(await getBudgetType()).toBe('tracking');
+    });
+
+    it('converts account balances to currency units', async () => {
+      answerQueries([
+        [
+          'FROM accounts a',
+          [
+            {
+              id: 'isa',
+              name: 'ISA',
+              offbudget: 1,
+              closed: 0,
+              opening: 1000000,
+              closing: 1300000,
+              added: 500000,
+            },
+          ],
+        ],
+      ]);
+
+      expect(await getAccountBalances(2026)).toEqual([
+        {
+          accountId: 'isa',
+          accountName: 'ISA',
+          offbudget: true,
+          closed: false,
+          opening: 10000,
+          closing: 13000,
+          addedBalance: 5000,
+        },
+      ]);
+    });
+
+    it('replays earlier months to find what each category carried into the year', async () => {
+      answerQueries([
+        [
+          'FROM zero_budgets',
+          [
+            // Saved 100 a month for three months, spent 50 in the last
+            { month: 202510, category: 'holiday', amount: 10000, carryover: 0 },
+            { month: 202511, category: 'holiday', amount: 10000, carryover: 0 },
+            { month: 202512, category: 'holiday', amount: 10000, carryover: 0 },
+            // Overspent without rollover: the debt is forgiven
+            { month: 202512, category: 'food', amount: 10000, carryover: 0 },
+            // Overspent with rollover: the debt carries
+            { month: 202512, category: 'car', amount: 10000, carryover: 1 },
+          ],
+        ],
+        [
+          'FROM transactions t',
+          [
+            { category: 'holiday', month: 202512, amount: -5000 },
+            { category: 'food', month: 202512, amount: -15000 },
+            { category: 'car', month: 202512, amount: -15000 },
+          ],
+        ],
+      ]);
+
+      const carryIn = await getBudgetCarryIn(2026);
+
+      expect(carryIn.get('holiday')).toBe(250);
+      expect(carryIn.has('food')).toBe(false);
+      expect(carryIn.get('car')).toBe(-50);
+    });
+
+    it('carries nothing in a tracking budget without rollover', async () => {
+      answerQueries([
+        ["id = 'budgetType'", [{ value: 'tracking' }]],
+        [
+          'FROM reflect_budgets',
+          [
+            { month: 202512, category: 'holiday', amount: 10000, carryover: 0 },
+            { month: 202512, category: 'car', amount: 10000, carryover: 1 },
+          ],
+        ],
+      ]);
+
+      const carryIn = await getBudgetCarryIn(2026);
+
+      expect(carryIn.has('holiday')).toBe(false);
+      expect(carryIn.get('car')).toBe(100);
     });
   });
 });

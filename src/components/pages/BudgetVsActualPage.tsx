@@ -15,7 +15,7 @@ import {
 
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
 import { useChartLayout } from '../../hooks/useChartLayout';
-import type { WrappedData } from '../../types';
+import type { BudgetComparisonData, WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -25,9 +25,6 @@ interface BudgetVsActualPageProps {
 }
 
 export function BudgetVsActualPage({ data }: BudgetVsActualPageProps) {
-  const chart = useChartLayout();
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-
   // Check if budget data is available
   if (!data.budgetComparison || data.budgetComparison.categoryBudgets.length === 0) {
     return (
@@ -72,7 +69,20 @@ export function BudgetVsActualPage({ data }: BudgetVsActualPageProps) {
     );
   }
 
-  const budgetComparison = data.budgetComparison;
+  return <BudgetComparisonView data={data} budgetComparison={data.budgetComparison} />;
+}
+
+// Kept as its own component so its hooks always run: the page above returns early when
+// there is no budget data.
+function BudgetComparisonView({
+  data,
+  budgetComparison,
+}: {
+  data: WrappedData;
+  budgetComparison: BudgetComparisonData;
+}) {
+  const chart = useChartLayout();
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
   // Group categories by category group and sort alphabetically within each group
   const groupedCategories = useMemo(() => {
