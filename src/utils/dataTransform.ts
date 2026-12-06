@@ -844,6 +844,14 @@ export function transformToWrappedData(
       const weekDays = differenceInDays(weekEnd, weekStart) + 1;
       return {
         week: `Week ${weekIndex + 1}`,
+        // The dates mean more to a reader than a week number: "1–7 Jun", "29 Jun – 5 Jul"
+        range:
+          weekDays <= 1
+            ? format(weekStart, 'd MMM')
+            : weekStart.getMonth() === weekEnd.getMonth()
+              ? `${format(weekStart, 'd')}–${format(weekEnd, 'd MMM')}`
+              : `${format(weekStart, 'd MMM')} – ${format(weekEnd, 'd MMM')}`,
+        startLabel: format(weekStart, 'd MMM'),
         totalSpending: weekSpending,
         averagePerDay: weekDays > 0 ? weekSpending / weekDays : 0,
       };
@@ -851,11 +859,23 @@ export function transformToWrappedData(
 
     const fastestPeriod = weeklyData.reduce(
       (max, week) => (week.averagePerDay > max.averagePerDay ? week : max),
-      weeklyData[0] || { week: 'N/A', totalSpending: 0, averagePerDay: 0 },
+      weeklyData[0] || {
+        week: 'N/A',
+        range: 'N/A',
+        startLabel: '',
+        totalSpending: 0,
+        averagePerDay: 0,
+      },
     );
     const slowestPeriod = weeklyData.reduce(
       (min, week) => (week.averagePerDay < min.averagePerDay ? week : min),
-      weeklyData[0] || { week: 'N/A', totalSpending: 0, averagePerDay: 0 },
+      weeklyData[0] || {
+        week: 'N/A',
+        range: 'N/A',
+        startLabel: '',
+        totalSpending: 0,
+        averagePerDay: 0,
+      },
     );
 
     const spendingVelocity: SpendingVelocity = {
@@ -864,11 +884,13 @@ export function transformToWrappedData(
       spendingDays: spentByDay.size,
       fastestPeriod: {
         period: fastestPeriod.week,
+        range: fastestPeriod.range,
         amount: fastestPeriod.totalSpending,
         averagePerDay: fastestPeriod.averagePerDay,
       },
       slowestPeriod: {
         period: slowestPeriod.week,
+        range: slowestPeriod.range,
         amount: slowestPeriod.totalSpending,
         averagePerDay: slowestPeriod.averagePerDay,
       },

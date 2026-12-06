@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 
 import type { WrappedData } from '../../types';
-import { isStartingBalance, payeesHeadline } from '../../utils/headlines';
+import { isStartingBalance, isTransferPayee, payeesHeadline } from '../../utils/headlines';
 import { ClickableBarChart } from '../charts/ClickableBarChart';
 import { PageContainer } from '../PageContainer';
 
@@ -30,10 +30,10 @@ export function TopPayeesPage({ data }: TopPayeesPageProps) {
   const [viewMode, setViewMode] = useState<'amount' | 'count'>('amount');
 
   // Use allPayees if available, otherwise fall back to topPayees
-  // Note: Transfer transactions are already filtered out in dataTransform
   const availablePayees = data.allPayees || data.topPayees;
   const sortedPayees = availablePayees
-    .filter(payee => !isStartingBalance(payee.payee || ''))
+    // Moving money between your own accounts is not paying anyone
+    .filter(payee => !isStartingBalance(payee.payee || '') && !isTransferPayee(payee.payee || ''))
     .sort((a, b) => {
       if (viewMode === 'amount') {
         return b.amount - a.amount;

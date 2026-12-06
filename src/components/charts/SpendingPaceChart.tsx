@@ -22,7 +22,8 @@ export function SpendingPaceChart({ data }: SpendingPaceChartProps) {
   const chart = useChartLayout();
 
   const chartData = data.spendingVelocity.weeklyData.map(week => ({
-    week: week.week.replace('Week ', 'W'),
+    week: week.startLabel || week.week.replace('Week ', 'W'),
+    range: week.range || week.week,
     averagePerDay: week.averagePerDay,
   }));
 
@@ -34,7 +35,7 @@ export function SpendingPaceChart({ data }: SpendingPaceChartProps) {
           margin={chart.margin({ top: 20, right: 30, left: 20, bottom: 5 })}
         >
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
-          <XAxis dataKey="week" stroke="rgba(255, 255, 255, 0.8)" />
+          <XAxis dataKey="week" stroke="rgba(255, 255, 255, 0.8)" minTickGap={24} />
           <YAxis
             stroke="rgba(255, 255, 255, 0.8)"
             tickFormatter={value =>
@@ -48,6 +49,7 @@ export function SpendingPaceChart({ data }: SpendingPaceChartProps) {
               borderRadius: '8px',
               color: 'white',
             }}
+            labelFormatter={(label, payload) => payload?.[0]?.payload?.range ?? label}
             formatter={value => [
               `${data.currencySymbol}${Math.round(Number(value ?? 0) * 100) / 100}`,
               'Avg/Day',

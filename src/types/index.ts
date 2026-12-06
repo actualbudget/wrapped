@@ -73,9 +73,16 @@ export interface SpendingVelocity {
   dailyAverage: number; // Mean spending per day
   dailyMedian?: number; // Spending on the middle day, of the days that had any
   spendingDays?: number; // Number of days with spending
-  fastestPeriod: { period: string; amount: number; averagePerDay: number };
-  slowestPeriod: { period: string; amount: number; averagePerDay: number };
-  weeklyData: Array<{ week: string; totalSpending: number; averagePerDay: number }>;
+  // `range` is the week's dates, e.g. "1–7 Jun"; `period`/`week` its number, e.g. "Week 23"
+  fastestPeriod: { period: string; range?: string; amount: number; averagePerDay: number };
+  slowestPeriod: { period: string; range?: string; amount: number; averagePerDay: number };
+  weeklyData: Array<{
+    week: string;
+    range?: string;
+    startLabel?: string; // First day of the week, e.g. "1 Jun"
+    totalSpending: number;
+    averagePerDay: number;
+  }>;
 }
 
 export interface DayOfWeekSpending {

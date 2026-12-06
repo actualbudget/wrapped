@@ -2593,6 +2593,7 @@ describe('transformToWrappedData', () => {
 
       const [firstWeek] = result.spendingVelocity.weeklyData;
       expect(firstWeek.week).toBe('Week 1');
+      expect(firstWeek.range).toMatch(/^1(–\d+)? Jan$/);
       expect(firstWeek.totalSpending).toBe(300);
       expect(firstWeek.averagePerDay).toBe(100);
     });

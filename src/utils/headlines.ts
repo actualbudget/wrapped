@@ -56,6 +56,9 @@ export function categoriesHeadline(data: WrappedData): Headline | null {
 export const isStartingBalance = (payee: string) =>
   payee.trim().toLowerCase() === 'starting balance';
 
+/** Transfers are labelled with the account they went to: "Transfer: Savings" */
+export const isTransferPayee = (payee: string) => payee.startsWith('Transfer: ');
+
 /** Payees worth naming in a sentence: real ones that were paid something */
 function namedPayees(data: WrappedData): PayeeSpending[] {
   return (data.allPayees || data.topPayees).filter(
@@ -64,7 +67,7 @@ function namedPayees(data: WrappedData): PayeeSpending[] {
       payee.payee.trim() !== '' &&
       payee.payee !== 'Unknown' &&
       !isStartingBalance(payee.payee) &&
-      !payee.payee.startsWith('Transfer: ') &&
+      !isTransferPayee(payee.payee) &&
       !payee.payee.startsWith('deleted: '),
   );
 }

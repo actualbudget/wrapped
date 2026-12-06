@@ -140,7 +140,9 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
                 </div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{velocity.fastestPeriod.period}</div>
+                <div className={styles.statValue}>
+                  {velocity.fastestPeriod.range ?? velocity.fastestPeriod.period}
+                </div>
                 <div className={styles.statLabel}>Fastest week</div>
                 <div className={styles.statDetail}>
                   {data.currencySymbol}
@@ -148,7 +150,9 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
                 </div>
               </div>
               <div className={styles.statCard}>
-                <div className={styles.statValue}>{velocity.slowestPeriod.period}</div>
+                <div className={styles.statValue}>
+                  {velocity.slowestPeriod.range ?? velocity.slowestPeriod.period}
+                </div>
                 <div className={styles.statLabel}>Slowest week</div>
                 <div className={styles.statDetail}>
                   {data.currencySymbol}
