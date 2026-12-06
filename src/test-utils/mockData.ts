@@ -93,7 +93,7 @@ function createMockDayOfWeekSpending(
   }));
 }
 
-export function createMockAccountBreakdown(overrides?: AccountBreakdown[]): AccountBreakdown[] {
+function createMockAccountBreakdown(overrides?: AccountBreakdown[]): AccountBreakdown[] {
   const defaultData: AccountBreakdown[] = [
     {
       accountId: 'acc1',

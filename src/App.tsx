@@ -7,7 +7,6 @@ import { Navigation } from './components/Navigation';
 import { OffBudgetToggle } from './components/OffBudgetToggle';
 import { AllTransfersToggle } from './components/OffBudgetTransfersToggle';
 import { OnBudgetTransfersToggle } from './components/OnBudgetTransfersToggle';
-import { AccountBreakdownPage } from './components/pages/AccountBreakdownPage';
 import { BudgetVsActualPage } from './components/pages/BudgetVsActualPage';
 import { CalendarHeatmapPage } from './components/pages/CalendarHeatmapPage';
 import { CategoryTrendsPage } from './components/pages/CategoryTrendsPage';
@@ -34,29 +33,43 @@ import styles from './App.module.css';
 interface PageDefinition {
   component: React.ComponentType<{ data: WrappedData }>;
   id: string;
+  /** Shown beside the progress bar; pages in a row with the same chapter belong together */
+  chapter?: string;
   /** Pages that need data a budget may not have are skipped when it is missing */
   isAvailable?: (data: WrappedData) => boolean;
 }
 
+// Pages are grouped into chapters so the year reads as a story: the overall result, where
+// the money went, when it went, how it compared with the plan, then the fun part
 const PAGES: PageDefinition[] = [
   { component: IntroPage, id: 'intro' },
-  { component: NetWorthPage, id: 'net-worth', isAvailable: data => Boolean(data.netWorth) },
-  { component: SavingsRatePage, id: 'savings-rate' },
+  {
+    component: NetWorthPage,
+    id: 'net-worth',
+    chapter: 'The big picture',
+    isAvailable: data => Boolean(data.netWorth),
+  },
+  { component: SavingsRatePage, id: 'savings-rate', chapter: 'The big picture' },
   {
     component: YearComparisonPage,
     id: 'year-comparison',
+    chapter: 'The big picture',
     isAvailable: data => Boolean(data.yearComparison),
   },
-  { component: AccountBreakdownPage, id: 'account-breakdown' },
-  { component: MonthlyBreakdownPage, id: 'monthly-breakdown' },
-  { component: TopCategoriesPage, id: 'top-categories' },
-  { component: CategoryTrendsPage, id: 'category-trends' },
-  { component: TopPayeesPage, id: 'top-payees' },
-  { component: BudgetVsActualPage, id: 'budget-vs-actual' },
-  { component: CalendarHeatmapPage, id: 'calendar-heatmap' },
-  { component: SpendingVelocityPage, id: 'spending-velocity' },
-  { component: HighlightsPage, id: 'highlights', isAvailable: data => Boolean(data.highlights) },
-  { component: FutureProjectionPage, id: 'future-projection' },
+  { component: TopCategoriesPage, id: 'top-categories', chapter: 'Where it went' },
+  { component: CategoryTrendsPage, id: 'category-trends', chapter: 'Where it went' },
+  { component: TopPayeesPage, id: 'top-payees', chapter: 'Where it went' },
+  { component: MonthlyBreakdownPage, id: 'monthly-breakdown', chapter: 'When it went' },
+  { component: CalendarHeatmapPage, id: 'calendar-heatmap', chapter: 'When it went' },
+  { component: SpendingVelocityPage, id: 'spending-velocity', chapter: 'When it went' },
+  { component: BudgetVsActualPage, id: 'budget-vs-actual', chapter: 'The plan' },
+  { component: FutureProjectionPage, id: 'future-projection', chapter: 'The plan' },
+  {
+    component: HighlightsPage,
+    id: 'highlights',
+    chapter: 'The fun bit',
+    isAvailable: data => Boolean(data.highlights),
+  },
   { component: OutroPage, id: 'outro' },
 ];
 
@@ -293,6 +306,7 @@ function App() {
         <Navigation
           currentPage={pageIndex}
           totalPages={pages.length}
+          chapter={pages[pageIndex].chapter}
           onNext={handleNext}
           onPrevious={handlePrevious}
         />

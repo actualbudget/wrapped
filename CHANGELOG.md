@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Pages are grouped into chapters (the big picture, where it went, when it went, the plan, the fun bit) and reordered to match; the chapter name is shown beside the progress bar
 - Highlights page: regular payments are found far more reliably. Payments made from one of Actual's schedules count after three months; otherwise payments are grouped by payee and amount (so several subscriptions from one payee are found separately), must fall at the same time of the month, and may change price part-way through the year. The list shows pence and the number of payments
 - The year shown is no longer fixed in code: it defaults to the current year from November and the previous year before that (`getDefaultYear`), falling back to the latest year the budget has transactions in (`pickYear`). `useActualData` now also returns `year`, `availableYears` and `changeYear`
 - `transformToWrappedData` takes a final `options` argument (`budgetCarryIn`, `budgetType`) and returns `allCategorySpending` and `highlights`
@@ -30,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Future Projection shows the monthly shortfall when spending exceeds income, replacing the "Months Until Zero Savings" card (`monthsUntilZero` is now `0` when overspent, `null` otherwise)
 - Added a shared `BudgetAmount` type for budget rows
 - Headline income and expenses (totals, monthly breakdown, savings rate and everything derived from them) are now classified by what each category did over the year instead of by the sign of each transaction: a category that paid out more than it received is spending (so refunds lower expenses rather than counting as income), and one that received more than it paid out is income. Neither total can go negative, so the savings rate never exceeds 100%. Transactions without a category still go by sign
+
+### Removed
+
+- Account Breakdown page: spending per account said little, and the Net Worth page now tells the story of each account
 
 ### Fixed
 

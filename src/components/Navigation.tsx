@@ -6,11 +6,18 @@ import styles from './Navigation.module.css';
 interface NavigationProps {
   currentPage: number;
   totalPages: number;
+  chapter?: string;
   onNext: () => void;
   onPrevious: () => void;
 }
 
-export function Navigation({ currentPage, totalPages, onNext, onPrevious }: NavigationProps) {
+export function Navigation({
+  currentPage,
+  totalPages,
+  chapter,
+  onNext,
+  onPrevious,
+}: NavigationProps) {
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' && currentPage > 0) {
@@ -31,6 +38,7 @@ export function Navigation({ currentPage, totalPages, onNext, onPrevious }: Navi
   return (
     <div className={styles.navigation}>
       <div className={styles.progress}>
+        {chapter && <span className={styles.chapter}>{chapter}</span>}
         <div className={styles.progressBar}>
           <motion.div
             className={styles.progressFill}

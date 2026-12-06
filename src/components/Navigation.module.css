@@ -31,6 +31,15 @@
   border-radius: 3px;
 }
 
+.chapter {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .progressText {
   color: white;
   font-weight: 600;
