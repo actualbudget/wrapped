@@ -1784,6 +1784,35 @@ describe('transformToWrappedData', () => {
     });
   });
 
+  describe('Largest transaction', () => {
+    it('is never a transfer or a starting balance', () => {
+      const accounts: Account[] = [
+        createMockAccount({ id: 'acc1', name: 'Checking', offbudget: false }),
+        createMockAccount({ id: 'isa', name: 'ISA', offbudget: true }),
+      ];
+      const payees = [
+        { id: 'toIsa', name: '', transfer_acct: 'isa' },
+        { id: 'sb', name: 'Starting Balance' },
+        { id: 'garage', name: 'Garage' },
+      ];
+      const transactions: Transaction[] = [
+        createMockTransaction({ id: 'move', account: 'acc1', payee: 'toIsa', amount: -900000 }),
+        createMockTransaction({
+          id: 'opening',
+          account: 'acc1',
+          payee: 'sb',
+          category: 'loan',
+          amount: -5000000,
+        }),
+        createMockTransaction({ id: 'repair', account: 'acc1', payee: 'garage', amount: -40000 }),
+      ];
+
+      const result = transformToWrappedData(transactions, [], payees, accounts);
+
+      expect(result.transactionStats.largestTransaction?.id).toBe('repair');
+    });
+  });
+
   describe('Split transactions paid partly to another account', () => {
     it('counts the children once and not the parent, even when the parent is a transfer', () => {
       const accounts: Account[] = [

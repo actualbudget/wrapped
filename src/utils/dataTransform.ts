@@ -768,6 +768,13 @@ export function transformToWrappedData(
     const topPayees: PayeeSpending[] = allPayees.slice(0, 10);
 
     // Transaction stats
+    // Moving money between your own accounts, or opening an account, is not a transaction
+    // anyone would call their largest
+    const realTransactions = yearTransactions.filter(
+      t =>
+        !(t.payee && payeeIdToTransferAcct.has(t.payee)) &&
+        resolvePayeeName(t).toLowerCase() !== 'starting balance',
+    );
     const transactionStats: TransactionStats = {
       totalCount: yearTransactions.length,
       averageAmount:
@@ -780,8 +787,8 @@ export function transformToWrappedData(
             )
           : 0,
       largestTransaction:
-        yearTransactions.length > 0
-          ? yearTransactions.reduce((max, t) =>
+        realTransactions.length > 0
+          ? realTransactions.reduce((max, t) =>
               Math.abs(t.amount) > Math.abs(max.amount) ? t : max,
             )
           : null,
