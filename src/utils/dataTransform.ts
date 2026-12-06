@@ -669,10 +669,14 @@ export function transformToWrappedData(
       });
     }
 
+    const groupOfCategory = new Map(
+      categories.filter(cat => cat.group).map(cat => [cat.id, cat.group as string]),
+    );
     const allCategorySpending: CategorySpending[] = Array.from(categoryMap.entries())
       .map(([id, data]) => ({
         categoryId: id,
         categoryName: data.name,
+        group: groupOfCategory.get(id),
         amount: data.amount,
         percentage: percentageBase > 0 ? (data.amount / percentageBase) * 100 : 0,
       }))

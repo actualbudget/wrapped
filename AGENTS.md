@@ -484,6 +484,7 @@ console.log(wrappedData.monthlyData);
 ### Other calculations
 
 - `calculateHighlights(expenses, context)` (`src/utils/highlights.ts`): biggest purchase, most expensive day, regular payments and a spending personality. Called inside `transformToWrappedData`; transfers are never purchases
+- `buildMoneyFlow(data, options?)` (`src/utils/moneyFlow.ts`): nodes and links for the Sankey chart on the categories page (income sources, category groups, largest categories, saved or drawn from savings); `null` when nothing was spent
 - `calculateNetWorth(balances)` (`src/utils/netWorth.ts`): totals and per-account changes from `getAccountBalances`
 - `calculateYearComparison(current, previous, samePeriod?)` (`src/utils/yearComparison.ts`): compares two `WrappedData` results produced with the same settings
 - `formatMoney` / `formatPercentageChange` (`src/utils/format.ts`): shared formatting for the newer pages

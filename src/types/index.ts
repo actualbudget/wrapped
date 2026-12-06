@@ -41,6 +41,7 @@ export interface MonthlyData {
 export interface CategorySpending {
   categoryId: string;
   categoryName: string;
+  group?: string; // Name of the category group, when the category has one
   amount: number;
   percentage: number;
 }

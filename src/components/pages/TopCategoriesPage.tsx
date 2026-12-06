@@ -4,6 +4,7 @@ import type { WrappedData } from '../../types';
 import { categoriesHeadline } from '../../utils/headlines';
 import { CategoryTrendsChart } from '../charts/CategoryTrendsChart';
 import { ClickableBarChart } from '../charts/ClickableBarChart';
+import { MoneyFlowChart } from '../charts/MoneyFlowChart';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -100,6 +101,9 @@ export function TopCategoriesPage({ data }: TopCategoriesPageProps) {
             </div>
           ))}
         </motion.div>
+
+        <h3 className={styles.subheading}>Where it came from, where it went</h3>
+        <MoneyFlowChart data={data} />
 
         {data.categoryTrends.length > 0 && (
           <>

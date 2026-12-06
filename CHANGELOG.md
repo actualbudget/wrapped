@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- Categories page: a flow (Sankey) chart of the year's money, from the categories it came in under, through the category groups, to the largest categories, with what was saved or drawn from savings (`buildMoneyFlow` in `src/utils/moneyFlow.ts`, `MoneyFlowChart`). Small groups and categories are folded together, and a phone shows groups only. `CategorySpending` now carries the category's `group`
 - Whole-budget tests for envelope, tracking, untyped, merged-category, deleted-category and first-year budgets, run through the same steps as the app with the expected figures worked out by hand (now `e2e/budgets.spec.ts`, see Changed)
 - The intro page teases the spending personality without giving it away, and the personality page says what last year's was (`previousPersonality`, from the whole of the previous year)
 - Personality page: the spending personality gets its own reveal as the last page before the outro, with bars for each thing a personality is chosen from (share kept, top category, weekends, regular payments, no-spend days, purchases a day), and appears under the year on the share card. The Highlights page keeps the stand-out purchases and regular payments
