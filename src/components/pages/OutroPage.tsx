@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
+import { ShareCard } from '../ShareCard';
 
 import styles from './Page.module.css';
 
@@ -88,6 +89,10 @@ export function OutroPage({ data }: OutroPageProps) {
           >
             Keep tracking, keep budgeting, and keep achieving your financial goals! 🎉
           </p>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
+          <ShareCard data={data} />
         </motion.div>
       </motion.div>
     </PageContainer>

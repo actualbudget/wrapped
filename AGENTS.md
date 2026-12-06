@@ -458,6 +458,15 @@ console.log(wrappedData.monthlyData);
 - **Year in progress**: when the selected year has not ended, daily averages, weekly velocity, streaks and the future projection only cover days up to today (`daysElapsed` in the result). Tests should pin the clock with `vi.setSystemTime`
 - Calculates all derived metrics automatically
 
+### Share card (`src/utils/shareCard.ts`)
+
+The shareable summary image on the final page is built in two steps so its content can be tested without a canvas:
+
+- `buildShareCardModel(data, { hideAmounts? })` picks the content (hero figure, money stats, highlights, top spending categories). With `hideAmounts`, nothing that reveals a sum of money is included
+- `drawShareCard(canvas, model)` draws that model onto a 1080×1350 canvas; `shareCardToFile(canvas, year)` turns it into a PNG `File`
+
+The `ShareCard` component (`src/components/ShareCard.tsx`) renders the preview and the download/share buttons. Change what appears on the card in `buildShareCardModel`, and how it looks in `drawShareCard`.
+
 ## Type Definitions
 
 All TypeScript types are defined in `src/types/index.ts`. Key types include:

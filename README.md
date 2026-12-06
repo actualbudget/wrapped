@@ -14,7 +14,8 @@ A beautiful year-in-review application for your Actual Budget data, styled like 
 - 🎨 **Spotify Wrapped Style**: Vibrant gradients, bold typography, smooth animations
 - 🔒 **Privacy First**: All processing happens in your browser - your data never leaves your device
 - ⌨️ **Keyboard Navigation**: Navigate with arrow keys (← →)
-- 📱 **Responsive Design**: Works on desktop and mobile devices
+- 📱 **Responsive Design**: Works on desktop and mobile devices, with swipe navigation on touch screens
+- 🖼️ **Shareable Summary**: Download or share a summary image of your year, with an option to hide amounts
 - 🧪 **Well Tested**: Unit tests with Vitest and E2E tests with Playwright
 - ⚙️ **Flexible Filtering**: Toggle to include/exclude off-budget transactions, on-budget transfers, and cross-account transfers
 - 💱 **Currency Override**: Change currency display without modifying your budget data
@@ -95,7 +96,7 @@ yarn preview
 ## Technology Stack
 
 - **React 19** with TypeScript
-- **Vite 7** for build tooling
+- **Vite 8** for build tooling
 - **Framer Motion** for animations
 - **Recharts** for data visualization
 - **sql.js** for in-browser SQLite database processing

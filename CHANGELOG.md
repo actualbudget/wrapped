@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- Shareable summary card on the final page: a 1080×1350 image with the savings rate, income/spent/saved, a few highlights and the top five spending categories, drawn in the browser (`src/utils/shareCard.ts`, `ShareCard` component). It can be downloaded as a PNG or sent to the system share sheet where the browser supports sharing files, and a "Hide amounts" option leaves only rates, shares, counts and names on the card
 - Mobile support: swipe left and right to move between pages (`useSwipeNavigation`; drags that start on a chart, a sideways-scrolling area or a form control are left alone), and `useIsMobile` / `useChartLayout` hooks that give charts phone-appropriate heights, margins and pie sizes
 
 ### Changed
