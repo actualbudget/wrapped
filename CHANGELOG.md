@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- README screenshot (`demo.png`) retaken from the demo budget to show the current intro page
 - The fastest and slowest weeks, and the pace chart, show the week's dates ("1–7 Jun") instead of a week number
 - The payees chart leaves out transfers between your own accounts
 - Pages lead with a sentence drawn from the data (for example "You paid Landlord £9,600, more than anyone else") with the old title as a small label above it (`src/utils/headlines.ts`). The payee views are now "Most spent" and "Most visited", and the headline names both. Starting balances are no longer listed as a payee
