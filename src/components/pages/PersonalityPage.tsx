@@ -25,6 +25,7 @@ export function PersonalityPage({ data }: PersonalityPageProps) {
   }
 
   const traits = personality.traits || [];
+  const previous = data.previousPersonality;
 
   return (
     <PageContainer id="personality-page">
@@ -74,6 +75,20 @@ export function PersonalityPage({ data }: PersonalityPageProps) {
         >
           {personality.description}
         </motion.p>
+
+        {previous && (
+          <motion.p
+            className={styles.note}
+            style={{ fontSize: '1.1rem', marginTop: '1.5rem' }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 2.1 }}
+          >
+            {previous.title === personality.title
+              ? `Just like ${previous.year}. Some things don't change.`
+              : `In ${previous.year} you were ${previous.emoji ? `${previous.emoji} ` : ''}${previous.title}.`}
+          </motion.p>
+        )}
 
         {traits.length > 0 && (
           <motion.div

@@ -75,7 +75,7 @@ describe('IntroPage', () => {
     const mockData = createMockWrappedData();
     render(<IntroPage data={mockData} />);
 
-    expect(screen.getByText(/Lets see how you did/)).toBeInTheDocument();
+    expect(screen.getByText(/Let's see how you did/)).toBeInTheDocument();
     expect(screen.getByText(/Click/)).toBeInTheDocument();
     expect(screen.getByText(/Next/)).toBeInTheDocument();
   });
@@ -98,5 +98,24 @@ describe('IntroPage', () => {
 
     const pageContainer = container.querySelector('#intro-page');
     expect(pageContainer).toBeInTheDocument();
+  });
+
+  it('teases the spending personality when there is one to reveal', () => {
+    const highlights = {
+      biggestPurchase: null,
+      mostExpensiveDay: null,
+      recurringPayments: [],
+      recurringTotal: 0,
+      personality: { title: 'The Squirrel', description: 'You kept 47% of everything.' },
+    };
+    const { unmount } = render(<IntroPage data={createMockWrappedData({ highlights })} />);
+
+    expect(screen.getByText('What kind of spender were you?')).toBeInTheDocument();
+    // The answer is for the last page
+    expect(screen.queryByText('The Squirrel')).not.toBeInTheDocument();
+    unmount();
+
+    render(<IntroPage data={createMockWrappedData({ highlights: undefined })} />);
+    expect(screen.queryByText('What kind of spender were you?')).not.toBeInTheDocument();
   });
 });

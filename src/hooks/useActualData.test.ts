@@ -426,7 +426,20 @@ describe('useActualData', () => {
         },
       ]);
       mockTransformToWrappedData.mockImplementation((_t, _c, _p, _a, year) =>
-        createMockWrappedData({ year, totalExpenses: year === 2025 ? 30000 : 36000 }),
+        createMockWrappedData({
+          year,
+          totalExpenses: year === 2025 ? 30000 : 36000,
+          highlights: {
+            biggestPurchase: null,
+            mostExpensiveDay: null,
+            recurringPayments: [],
+            recurringTotal: 0,
+            personality: {
+              title: year === 2025 ? 'The Squirrel' : 'The Big Spender',
+              description: '',
+            },
+          },
+        }),
       );
       const { result } = renderHook(() => useActualData());
 
@@ -439,6 +452,10 @@ describe('useActualData', () => {
         previousYear: 2025,
         samePeriod: false,
         expenses: { current: 36000, previous: 30000, percentageChange: 20 },
+      });
+      expect(result.current.data?.previousPersonality).toMatchObject({
+        year: 2025,
+        title: 'The Squirrel',
       });
     });
   });

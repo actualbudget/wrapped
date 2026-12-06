@@ -72,6 +72,50 @@ export function IntroPage({ data, onNext }: IntroPageProps) {
             {monthCount === 1 ? 'month' : 'months'} this year
           </motion.p>
 
+          {data.highlights && (
+            <motion.div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '1rem',
+                textAlign: 'left',
+                background: 'rgba(240, 147, 251, 0.12)',
+                border: '1px solid rgba(240, 147, 251, 0.35)',
+                borderRadius: '16px',
+                padding: '1rem 1.25rem',
+              }}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.5, delay: 0.55 }}
+            >
+              <motion.div
+                style={{
+                  flex: '0 0 auto',
+                  width: '3rem',
+                  height: '3rem',
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.6rem',
+                  fontWeight: 900,
+                  color: 'white',
+                  background: 'linear-gradient(135deg, #667eea, #f093fb)',
+                }}
+                animate={{ rotate: [0, -8, 8, 0] }}
+                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 1.5 }}
+                aria-hidden="true"
+              >
+                ?
+              </motion.div>
+              <span style={{ fontSize: '1.05rem', color: 'rgba(255, 255, 255, 0.9)' }}>
+                <strong>What kind of spender were you?</strong>
+                <br />
+                Your {data.year} spending personality is waiting on the last page.
+              </span>
+            </motion.div>
+          )}
+
           <motion.div
             style={{
               width: '100%',
@@ -96,7 +140,7 @@ export function IntroPage({ data, onNext }: IntroPageProps) {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: 0.7 }}
           >
-            Lets see how you did this year!
+            Let&apos;s see how you did this year!
             <br />
             <span
               style={{

@@ -310,6 +310,8 @@ export interface WrappedData {
   futureProjection: FutureProjection;
   budgetComparison?: BudgetComparisonData;
   allCategorySpending?: CategorySpending[]; // Every category, not just the top ten
+  /** Last year's spending personality, when last year has spending */
+  previousPersonality?: { year: number; title: string; emoji?: string };
   highlights?: Highlights;
   netWorth?: NetWorthData; // Added by useActualData from account balances
   yearComparison?: YearComparison; // Added by useActualData when last year has data

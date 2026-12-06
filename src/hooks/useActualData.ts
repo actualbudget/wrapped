@@ -147,6 +147,7 @@ function buildWrappedData(loaded: LoadedYear, settings: TransformSettings): Wrap
   // Compare with last year when it has data. While this year is unfinished, last year is
   // cut off at the same date so the two cover the same stretch.
   let yearComparison: WrappedData['yearComparison'];
+  let previousPersonality: WrappedData['previousPersonality'];
   if (loaded.previousTransactions.length > 0) {
     const today = new Date();
     const samePeriod = today.getFullYear() === loaded.year;
@@ -158,10 +159,23 @@ function buildWrappedData(loaded: LoadedYear, settings: TransformSettings): Wrap
     // Without any spending last year there is nothing meaningful to compare against
     if (previous && previous.totalExpenses > 0) {
       yearComparison = calculateYearComparison(wrappedData, previous, samePeriod);
+      // The personality describes a whole year, so it is taken from all of last year even
+      // when the comparison above only covers part of it
+      const previousYear = samePeriod
+        ? transform(loaded.previousTransactions, loaded.year - 1)
+        : previous;
+      const personality = previousYear?.highlights?.personality;
+      if (personality) {
+        previousPersonality = {
+          year: loaded.year - 1,
+          title: personality.title,
+          emoji: personality.emoji,
+        };
+      }
     }
   }
 
-  return { ...wrappedData, netWorth, yearComparison };
+  return { ...wrappedData, netWorth, yearComparison, previousPersonality };
 }
 
 export function useActualData() {

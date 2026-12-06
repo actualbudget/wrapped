@@ -160,6 +160,36 @@ describe('PersonalityPage', () => {
     expect(screen.getByText('Spent at weekends')).toBeInTheDocument();
     expect(screen.getByText('31%')).toBeInTheDocument();
   });
+
+  it('says what last year was, or that nothing changed', () => {
+    const highlights = {
+      biggestPurchase: null,
+      mostExpensiveDay: null,
+      recurringPayments: [],
+      recurringTotal: 0,
+      personality: { title: 'The Squirrel', description: 'You kept 47% of everything.' },
+    };
+    const { unmount } = render(
+      <PersonalityPage
+        data={createMockWrappedData({
+          highlights,
+          previousPersonality: { year: 2025, title: 'The Big Spender', emoji: '💸' },
+        })}
+      />,
+    );
+    expect(screen.getByText('In 2025 you were 💸 The Big Spender.')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <PersonalityPage
+        data={createMockWrappedData({
+          highlights,
+          previousPersonality: { year: 2025, title: 'The Squirrel' },
+        })}
+      />,
+    );
+    expect(screen.getByText("Just like 2025. Some things don't change.")).toBeInTheDocument();
+  });
 });
 
 describe('YearSelector', () => {
