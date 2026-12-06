@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useState, FormEvent, ChangeEvent } from 'react';
 
-import { DEFAULT_YEAR } from '../utils/constants';
+import { getDefaultYear } from '../utils/constants';
 
 import styles from './ConnectionForm.module.css';
 
@@ -60,7 +60,7 @@ export function ConnectionForm({
       <div className={styles.card}>
         <h1 className={styles.title}>
           <span className={styles.titleMain}>Actual Wrapped</span>
-          <span className={styles.titleYear}>{DEFAULT_YEAR}</span>
+          <span className={styles.titleYear}>{getDefaultYear()}</span>
         </h1>
         <p className={styles.subtitle}>See your year in review</p>
 

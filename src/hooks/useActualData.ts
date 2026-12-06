@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { format } from 'date-fns';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import {
   initialize,
@@ -6,68 +7,178 @@ import {
   getCategories,
   getPayees,
   getAccounts,
+  getAccountBalances,
+  getAvailableYears,
   getBudgetedAmounts,
+  getBudgetCarryIn,
+  getBudgetType,
   getCategoryGroupSortOrders,
   getCategoryGroupTombstones,
   getCurrencySymbol,
   shutdown,
   clearBudget,
 } from '../services/fileApi';
-import type { BudgetAmount, WrappedData } from '../types';
+import type { AccountBalance, BudgetAmount, BudgetType, WrappedData } from '../types';
 import { getErrorMessage, isFileApiError } from '../types/errors';
-import { DEFAULT_YEAR } from '../utils/constants';
+import { getDefaultYear, pickYear } from '../utils/constants';
 import { transformToWrappedData } from '../utils/dataTransform';
+import { calculateNetWorth } from '../utils/netWorth';
+import { calculateYearComparison } from '../utils/yearComparison';
 
-interface RawBudgetData {
+/** Everything read from the budget file for one year */
+interface LoadedYear {
+  year: number;
   transactions: Awaited<ReturnType<typeof getAllTransactionsForYear>>;
+  previousTransactions: Awaited<ReturnType<typeof getAllTransactionsForYear>>;
   categories: Awaited<ReturnType<typeof getCategories>>;
   payees: Awaited<ReturnType<typeof getPayees>>;
   accounts: Awaited<ReturnType<typeof getAccounts>>;
+  accountBalances: AccountBalance[];
+  budgetData?: BudgetAmount[];
+  budgetCarryIn: Map<string, number>;
+  budgetType: BudgetType;
+  groupSortOrders: Map<string, number>;
+  groupTombstones: Map<string, boolean>;
+  currencySymbol: string;
+}
+
+interface TransformSettings {
+  includeOffBudget: boolean;
+  includeOnBudgetTransfers: boolean;
+  includeAllTransfers: boolean;
+  overrideCurrencySymbol?: string;
+  includeIncomeInCategories: boolean;
+}
+
+/** Run an optional query, falling back when the file (or a test double) cannot answer it */
+async function optional<T>(load: () => Promise<T>, fallback: T, what: string): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    console.warn(`Failed to fetch ${what}:`, error);
+    return fallback;
+  }
+}
+
+async function loadYear(year: number, onProgress: (progress: number) => void = () => {}) {
+  onProgress(50);
+  const transactions = await getAllTransactionsForYear(year);
+  onProgress(60);
+  const categories = await getCategories();
+  const payees = await getPayees();
+  const accounts = await getAccounts();
+  onProgress(70);
+
+  const currencySymbol = await optional(() => getCurrencySymbol(), '$', 'currency symbol');
+  const budgetData = await optional(() => getBudgetedAmounts(year), [], 'budget data');
+  const groupSortOrders = await optional(
+    () => getCategoryGroupSortOrders(),
+    new Map<string, number>(),
+    'group sort orders',
+  );
+  const groupTombstones = await optional(
+    () => getCategoryGroupTombstones(),
+    new Map<string, boolean>(),
+    'group tombstones',
+  );
+  const budgetCarryIn = await optional(
+    () => getBudgetCarryIn(year),
+    new Map<string, number>(),
+    'budget balances carried in',
+  );
+  const budgetType = await optional(() => getBudgetType(), 'envelope' as BudgetType, 'budget type');
+  onProgress(78);
+  const previousTransactions = await optional(
+    () => getAllTransactionsForYear(year - 1),
+    [],
+    'last year',
+  );
+  const accountBalances = await optional(() => getAccountBalances(year), [], 'account balances');
+
+  const loaded: LoadedYear = {
+    year,
+    transactions,
+    previousTransactions: previousTransactions || [],
+    categories,
+    payees,
+    accounts,
+    accountBalances: accountBalances || [],
+    budgetData: budgetData && budgetData.length > 0 ? budgetData : undefined,
+    budgetCarryIn: budgetCarryIn || new Map(),
+    budgetType: budgetType || 'envelope',
+    groupSortOrders: groupSortOrders || new Map(),
+    groupTombstones: groupTombstones || new Map(),
+    currencySymbol: currencySymbol || '$',
+  };
+  return loaded;
+}
+
+function buildWrappedData(loaded: LoadedYear, settings: TransformSettings): WrappedData {
+  const currencySymbol = settings.overrideCurrencySymbol || loaded.currencySymbol;
+  const transform = (
+    transactions: LoadedYear['transactions'],
+    year: number,
+    budgetData?: BudgetAmount[],
+  ) =>
+    transformToWrappedData(
+      transactions,
+      loaded.categories,
+      loaded.payees,
+      loaded.accounts,
+      year,
+      settings.includeOffBudget,
+      settings.includeOnBudgetTransfers,
+      settings.includeAllTransfers,
+      currencySymbol,
+      budgetData,
+      loaded.groupSortOrders,
+      loaded.groupTombstones,
+      settings.includeIncomeInCategories,
+      { budgetCarryIn: loaded.budgetCarryIn, budgetType: loaded.budgetType },
+    );
+
+  const wrappedData = transform(loaded.transactions, loaded.year, loaded.budgetData);
+  if (!wrappedData) {
+    return wrappedData;
+  }
+
+  const netWorth = calculateNetWorth(loaded.accountBalances);
+
+  // Compare with last year when it has data. While this year is unfinished, last year is
+  // cut off at the same date so the two cover the same stretch.
+  let yearComparison: WrappedData['yearComparison'];
+  if (loaded.previousTransactions.length > 0) {
+    const today = new Date();
+    const samePeriod = today.getFullYear() === loaded.year;
+    const cutoff = `${loaded.year - 1}-${format(today, 'MM-dd')}`;
+    const previousTransactions = samePeriod
+      ? loaded.previousTransactions.filter(t => t.date <= cutoff)
+      : loaded.previousTransactions;
+    const previous = transform(previousTransactions, loaded.year - 1);
+    // Without any spending last year there is nothing meaningful to compare against
+    if (previous && previous.totalExpenses > 0) {
+      yearComparison = calculateYearComparison(wrappedData, previous, samePeriod);
+    }
+  }
+
+  return { ...wrappedData, netWorth, yearComparison };
 }
 
 export function useActualData() {
   const [data, setData] = useState<WrappedData | null>(null);
-  const [rawData, setRawData] = useState<RawBudgetData | null>(null);
-  const [budgetData, setBudgetData] = useState<BudgetAmount[] | undefined>(undefined);
-  const [groupSortOrders, setGroupSortOrders] = useState<Map<string, number>>(new Map());
-  const [groupTombstones, setGroupTombstones] = useState<Map<string, boolean>>(new Map());
-  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
+  const [loaded, setLoaded] = useState<LoadedYear | null>(null);
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number>(0);
-
-  const transformData = useCallback(
-    (
-      raw: RawBudgetData,
-      includeOffBudget: boolean,
-      includeOnBudgetTransfers: boolean,
-      includeAllTransfers: boolean,
-      currencySymbol: string,
-      budgetData?: BudgetAmount[],
-      groupSortOrders: Map<string, number> = new Map(),
-      groupTombstones: Map<string, boolean> = new Map(),
-      includeIncomeInCategories: boolean = true, // Default to true (new net calculation mode)
-    ) => {
-      const wrappedData = transformToWrappedData(
-        raw.transactions,
-        raw.categories,
-        raw.payees,
-        raw.accounts,
-        DEFAULT_YEAR,
-        includeOffBudget,
-        includeOnBudgetTransfers,
-        includeAllTransfers,
-        currencySymbol,
-        budgetData,
-        groupSortOrders,
-        groupTombstones,
-        includeIncomeInCategories,
-      );
-      setData(wrappedData);
-    },
-    [],
-  );
+  // The settings last used, so a change of year keeps them
+  const settingsRef = useRef<TransformSettings>({
+    includeOffBudget: false,
+    includeOnBudgetTransfers: true,
+    includeAllTransfers: false,
+    includeIncomeInCategories: true,
+  });
 
   const fetchData = useCallback(
     async (
@@ -82,6 +193,14 @@ export function useActualData() {
       setError(null);
       setFile(uploadedFile);
       setProgress(0);
+      const settings: TransformSettings = {
+        includeOffBudget,
+        includeOnBudgetTransfers,
+        includeAllTransfers,
+        overrideCurrencySymbol,
+        includeIncomeInCategories,
+      };
+      settingsRef.current = settings;
 
       try {
         // Clear old database before initializing new file to ensure fresh data
@@ -92,63 +211,16 @@ export function useActualData() {
         setProgress(30);
         await initialize(uploadedFile);
 
-        // Fetch all data
-        setProgress(50);
-        const transactions = await getAllTransactionsForYear(DEFAULT_YEAR);
-        setProgress(60);
-        const categories = await getCategories();
-        const payees = await getPayees();
-        const accounts = await getAccounts();
-        setProgress(70);
+        // Show the most relevant year the budget actually has transactions in
+        const years = (await optional(() => getAvailableYears(), [], 'available years')) || [];
+        setAvailableYears(years);
+        const year = pickYear(years, getDefaultYear());
 
-        const raw = { transactions, categories, payees, accounts };
-        setRawData(raw);
+        const loadedYear = await loadYear(year, setProgress);
+        setLoaded(loadedYear);
 
-        // Fetch currency symbol
-        setProgress(72);
-        let currencySymbol = '$';
-        try {
-          currencySymbol = await getCurrencySymbol();
-        } catch (error) {
-          // Currency symbol fetch failed, default to "$"
-          console.warn('Failed to fetch currency symbol, defaulting to $:', error);
-        }
-
-        // Fetch budget data and group sort orders (non-blocking - returns empty array/map if unavailable)
-        let fetchedBudgetData: BudgetAmount[] = [];
-        let fetchedGroupSortOrders = new Map<string, number>();
-        let fetchedGroupTombstones = new Map<string, boolean>();
-        try {
-          fetchedBudgetData = await getBudgetedAmounts(DEFAULT_YEAR);
-          fetchedGroupSortOrders = await getCategoryGroupSortOrders();
-          fetchedGroupTombstones = await getCategoryGroupTombstones();
-        } catch (error) {
-          // Budget data or group sort order fetch failed, continue without it
-          console.warn('Failed to fetch budget data or group sort orders:', error);
-        }
-
-        // Store budget data, group sort orders, and currency symbol for retransformData
-        setBudgetData(fetchedBudgetData.length > 0 ? fetchedBudgetData : undefined);
-        setGroupSortOrders(fetchedGroupSortOrders);
-        setGroupTombstones(fetchedGroupTombstones);
-        setCurrencySymbol(currencySymbol);
-
-        // Use override currency if provided, otherwise use the currency from the database
-        const effectiveCurrency = overrideCurrencySymbol || currencySymbol;
-
-        // Transform data
         setProgress(85);
-        transformData(
-          raw,
-          includeOffBudget,
-          includeOnBudgetTransfers,
-          includeAllTransfers,
-          effectiveCurrency,
-          fetchedBudgetData.length > 0 ? fetchedBudgetData : undefined,
-          fetchedGroupSortOrders,
-          fetchedGroupTombstones,
-          includeIncomeInCategories,
-        );
+        setData(buildWrappedData(loadedYear, settings));
 
         setProgress(100);
         setLoading(false);
@@ -164,7 +236,7 @@ export function useActualData() {
         setProgress(0);
       }
     },
-    [transformData],
+    [],
   );
 
   const refreshData = useCallback(
@@ -198,22 +270,36 @@ export function useActualData() {
       overrideCurrencySymbol?: string,
       includeIncomeInCategories: boolean = true, // Default to true (new net calculation mode)
     ) => {
-      if (rawData) {
-        const effectiveCurrency = overrideCurrencySymbol || currencySymbol;
-        transformData(
-          rawData,
-          includeOffBudget,
-          includeOnBudgetTransfers,
-          includeAllTransfers,
-          effectiveCurrency,
-          budgetData,
-          groupSortOrders,
-          groupTombstones,
-          includeIncomeInCategories,
-        );
+      const settings: TransformSettings = {
+        includeOffBudget,
+        includeOnBudgetTransfers,
+        includeAllTransfers,
+        overrideCurrencySymbol,
+        includeIncomeInCategories,
+      };
+      settingsRef.current = settings;
+      if (loaded) {
+        setData(buildWrappedData(loaded, settings));
       }
     },
-    [rawData, transformData, currencySymbol, budgetData, groupSortOrders, groupTombstones],
+    [loaded],
+  );
+
+  // Switch to another year of the budget that is already open
+  const changeYear = useCallback(
+    async (year: number) => {
+      if (!loaded || year === loaded.year) {
+        return;
+      }
+      try {
+        const loadedYear = await loadYear(year);
+        setLoaded(loadedYear);
+        setData(buildWrappedData(loadedYear, settingsRef.current));
+      } catch (err) {
+        setError(isFileApiError(err) ? err.message : getErrorMessage(err));
+      }
+    },
+    [loaded],
   );
 
   // Cleanup on unmount
@@ -234,9 +320,12 @@ export function useActualData() {
     loading,
     error,
     progress,
+    year: loaded?.year ?? null,
+    availableYears,
     fetchData,
     refreshData,
     retransformData,
+    changeYear,
     retry,
   };
 }

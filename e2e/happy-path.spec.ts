@@ -47,6 +47,7 @@ test.describe('Happy Path - Full App Navigation', () => {
     // Define all page IDs in order
     const pageIds = [
       'intro-page',
+      'net-worth-page',
       'savings-rate-page',
       'account-breakdown-page',
       'monthly-breakdown-page',
@@ -56,6 +57,7 @@ test.describe('Happy Path - Full App Navigation', () => {
       'budget-vs-actual-page',
       'calendar-heatmap-page',
       'spending-velocity-page',
+      'highlights-page',
       'future-projection-page',
       'outro-page',
     ];
@@ -130,13 +132,13 @@ test.describe('Happy Path - Full App Navigation', () => {
 
     // Use arrow keys to navigate
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#savings-rate-page')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('#net-worth-page')).toBeVisible({ timeout: 5000 });
 
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#account-breakdown-page')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('#savings-rate-page')).toBeVisible({ timeout: 5000 });
 
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('#savings-rate-page')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('#net-worth-page')).toBeVisible({ timeout: 5000 });
 
     // Test that arrow keys don't go beyond boundaries
     await page.keyboard.press('ArrowLeft');

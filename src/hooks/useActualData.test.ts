@@ -12,6 +12,8 @@ const mockGetPayees = vi.fn();
 const mockGetAccounts = vi.fn();
 const mockShutdown = vi.fn(() => Promise.resolve());
 const mockClearBudget = vi.fn();
+const mockGetAvailableYears = vi.fn();
+const mockGetAccountBalances = vi.fn();
 
 vi.mock('../services/fileApi', () => ({
   initialize: (file: File) => mockInitialize(file),
@@ -21,6 +23,8 @@ vi.mock('../services/fileApi', () => ({
   getAccounts: () => mockGetAccounts(),
   shutdown: () => mockShutdown(),
   clearBudget: () => mockClearBudget(),
+  getAvailableYears: () => mockGetAvailableYears(),
+  getAccountBalances: (year: number) => mockGetAccountBalances(year),
 }));
 
 // Mock transformToWrappedData
@@ -42,6 +46,9 @@ describe('useActualData', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // The year shown by default follows the calendar, so pin it
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 15));
     mockInitialize.mockResolvedValue(undefined);
     mockGetAllTransactionsForYear.mockResolvedValue([]);
     mockGetCategories.mockResolvedValue([]);
@@ -49,11 +56,14 @@ describe('useActualData', () => {
     mockGetAccounts.mockResolvedValue([]);
     // mockShutdown already returns a promise from the mock definition
     mockClearBudget.mockResolvedValue(undefined);
+    mockGetAvailableYears.mockResolvedValue([]);
+    mockGetAccountBalances.mockResolvedValue([]);
     mockTransformToWrappedData.mockReturnValue(createMockWrappedData());
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('Initial State', () => {
@@ -365,6 +375,71 @@ describe('useActualData', () => {
       await Promise.all(promises);
 
       expect(mockInitialize).toHaveBeenCalled();
+    });
+  });
+
+  describe('Years, net worth and comparison', () => {
+    it('shows the latest year with data when the default year has none', async () => {
+      mockGetAvailableYears.mockResolvedValue([2024, 2023]);
+      const { result } = renderHook(() => useActualData());
+
+      await act(async () => {
+        await result.current.fetchData(createMockFile());
+      });
+
+      expect(mockGetAllTransactionsForYear).toHaveBeenCalledWith(2024);
+      expect(result.current.year).toBe(2024);
+      expect(result.current.availableYears).toEqual([2024, 2023]);
+    });
+
+    it('reloads another year on request', async () => {
+      mockGetAvailableYears.mockResolvedValue([2026, 2025]);
+      const { result } = renderHook(() => useActualData());
+      await act(async () => {
+        await result.current.fetchData(createMockFile());
+      });
+      expect(result.current.year).toBe(2026);
+
+      await act(async () => {
+        await result.current.changeYear(2025);
+      });
+
+      expect(result.current.year).toBe(2025);
+      expect(mockGetAccountBalances).toHaveBeenLastCalledWith(2025);
+      expect(mockTransformToWrappedData).toHaveBeenLastCalledWith([], [], [], [], 2025);
+    });
+
+    it('attaches net worth and a comparison with last year', async () => {
+      const lastYear = [{ id: 'old', account: 'a', date: '2025-03-01', amount: -1000 }];
+      mockGetAllTransactionsForYear.mockImplementation((year: number) =>
+        Promise.resolve(year === 2025 ? lastYear : []),
+      );
+      mockGetAccountBalances.mockResolvedValue([
+        {
+          accountId: 'a',
+          accountName: 'Checking',
+          offbudget: false,
+          closed: false,
+          opening: 100,
+          closing: 250,
+          addedBalance: 0,
+        },
+      ]);
+      mockTransformToWrappedData.mockImplementation((_t, _c, _p, _a, year) =>
+        createMockWrappedData({ year, totalExpenses: year === 2025 ? 30000 : 36000 }),
+      );
+      const { result } = renderHook(() => useActualData());
+
+      await act(async () => {
+        await result.current.fetchData(createMockFile());
+      });
+
+      expect(result.current.data?.netWorth?.change).toBe(150);
+      expect(result.current.data?.yearComparison).toMatchObject({
+        previousYear: 2025,
+        samePeriod: false,
+        expenses: { current: 36000, previous: 30000, percentageChange: 20 },
+      });
     });
   });
 });

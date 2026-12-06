@@ -12,23 +12,41 @@ import { BudgetVsActualPage } from './components/pages/BudgetVsActualPage';
 import { CalendarHeatmapPage } from './components/pages/CalendarHeatmapPage';
 import { CategoryTrendsPage } from './components/pages/CategoryTrendsPage';
 import { FutureProjectionPage } from './components/pages/FutureProjectionPage';
+import { HighlightsPage } from './components/pages/HighlightsPage';
 import { IntroPage } from './components/pages/IntroPage';
 import { MonthlyBreakdownPage } from './components/pages/MonthlyBreakdownPage';
+import { NetWorthPage } from './components/pages/NetWorthPage';
 import { OutroPage } from './components/pages/OutroPage';
 import { SavingsRatePage } from './components/pages/SavingsRatePage';
 import { SpendingVelocityPage } from './components/pages/SpendingVelocityPage';
 import { TopCategoriesPage } from './components/pages/TopCategoriesPage';
 import { TopPayeesPage } from './components/pages/TopPayeesPage';
+import { YearComparisonPage } from './components/pages/YearComparisonPage';
 import { SettingsMenu } from './components/SettingsMenu';
+import { YearSelector } from './components/YearSelector';
 import { useActualData } from './hooks/useActualData';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSwipeNavigation } from './hooks/useSwipeNavigation';
+import type { WrappedData } from './types';
 
 import styles from './App.module.css';
 
-const PAGES = [
+interface PageDefinition {
+  component: React.ComponentType<{ data: WrappedData }>;
+  id: string;
+  /** Pages that need data a budget may not have are skipped when it is missing */
+  isAvailable?: (data: WrappedData) => boolean;
+}
+
+const PAGES: PageDefinition[] = [
   { component: IntroPage, id: 'intro' },
+  { component: NetWorthPage, id: 'net-worth', isAvailable: data => Boolean(data.netWorth) },
   { component: SavingsRatePage, id: 'savings-rate' },
+  {
+    component: YearComparisonPage,
+    id: 'year-comparison',
+    isAvailable: data => Boolean(data.yearComparison),
+  },
   { component: AccountBreakdownPage, id: 'account-breakdown' },
   { component: MonthlyBreakdownPage, id: 'monthly-breakdown' },
   { component: TopCategoriesPage, id: 'top-categories' },
@@ -37,6 +55,7 @@ const PAGES = [
   { component: BudgetVsActualPage, id: 'budget-vs-actual' },
   { component: CalendarHeatmapPage, id: 'calendar-heatmap' },
   { component: SpendingVelocityPage, id: 'spending-velocity' },
+  { component: HighlightsPage, id: 'highlights', isAvailable: data => Boolean(data.highlights) },
   { component: FutureProjectionPage, id: 'future-projection' },
   { component: OutroPage, id: 'outro' },
 ];
@@ -60,7 +79,22 @@ function App() {
     'includeIncomeInCategories',
     true, // Default to true (new net calculation mode)
   );
-  const { data, loading, error, progress, fetchData, retransformData, retry } = useActualData();
+  const {
+    data,
+    loading,
+    error,
+    progress,
+    year,
+    availableYears,
+    fetchData,
+    retransformData,
+    changeYear,
+    retry,
+  } = useActualData();
+
+  const pages = data ? PAGES.filter(page => !page.isAvailable || page.isAvailable(data)) : PAGES;
+  // The page list can shrink when the year or settings change
+  const pageIndex = Math.min(currentPage, pages.length - 1);
 
   const handleConnect = async (file: File) => {
     await fetchData(
@@ -147,15 +181,20 @@ function App() {
   };
 
   const handleNext = () => {
-    if (currentPage < PAGES.length - 1) {
-      setCurrentPage(currentPage + 1);
+    if (pageIndex < pages.length - 1) {
+      setCurrentPage(pageIndex + 1);
     }
   };
 
   const handlePrevious = () => {
-    if (currentPage > 0) {
-      setCurrentPage(currentPage - 1);
+    if (pageIndex > 0) {
+      setCurrentPage(pageIndex - 1);
     }
+  };
+
+  const handleYearChange = (newYear: number) => {
+    setCurrentPage(0);
+    void changeYear(newYear);
   };
 
   // Swipe between pages on touch screens (only once the pages are showing)
@@ -196,14 +235,21 @@ function App() {
 
   // Show wrapped pages
   if (data) {
-    const CurrentPageComponent = PAGES[currentPage].component;
-    const isIntroPage = currentPage === 0;
+    const CurrentPageComponent = pages[pageIndex].component;
+    const isIntroPage = pageIndex === 0;
 
     const effectiveCurrency = overrideCurrency || data.currencySymbol || '$';
 
     return (
       <div className={styles.app}>
         <SettingsMenu>
+          {availableYears.length > 1 && (
+            <YearSelector
+              year={year ?? data.year}
+              availableYears={availableYears}
+              onYearChange={handleYearChange}
+            />
+          )}
           <CategoryIncomeToggle
             includeIncomeInCategories={includeIncomeInCategories}
             onToggle={handleCategoryIncomeToggle}
@@ -245,8 +291,8 @@ function App() {
           />
         )}
         <Navigation
-          currentPage={currentPage}
-          totalPages={PAGES.length}
+          currentPage={pageIndex}
+          totalPages={pages.length}
           onNext={handleNext}
           onPrevious={handlePrevious}
         />

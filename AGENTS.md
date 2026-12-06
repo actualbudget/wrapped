@@ -192,6 +192,7 @@ const expenses = transactions2026.filter(t => t.amount < 0);
 - `getBudgetType(): Promise<'envelope' | 'tracking'>`: from the `budgetType` preference (`rollover`/`envelope` or `report`/`tracking`)
 - `getBudgetedAmounts(year)`: reads `zero_budgets` for envelope budgets and `reflect_budgets` for tracking budgets (income categories skipped)
 - `getBudgetCarryIn(year): Promise<Map<string, number>>`: what each category had left at the end of the previous year, found by replaying every earlier month
+
 ### `integerToAmount(amount: number): number`
 
 Utility function to convert integer amounts (stored as cents) to decimal amounts (dollars).
@@ -254,6 +255,11 @@ A React hook that manages loading and processing Actual Budget data from a zip f
 - `refreshData`: `(includeOffBudget?: boolean, includeBudgetedTransfers?: boolean, includeAllTransfers?: boolean, overrideCurrencySymbol?: string) => Promise<void>` - Function to reload data from the last loaded file
 - `retransformData`: `(includeOffBudget: boolean, includeBudgetedTransfers: boolean, includeAllTransfers: boolean, overrideCurrencySymbol?: string) => void` - Function to re-transform data with new filter settings
 - `retry`: `() => Promise<void> | undefined` - Function to retry loading the last file
+- `year`: `number | null` - The year being shown
+- `availableYears`: `number[]` - Years the budget has transactions in, newest first
+- `changeYear`: `(year: number) => Promise<void>` - Load another year from the open budget, keeping the current settings
+
+The hook picks the year with `pickYear(availableYears, getDefaultYear())` (`src/utils/constants.ts`): the current year from November, otherwise the previous one, falling back to the latest year with data. It also adds `netWorth` and, when last year has spending, `yearComparison` to the data. Tests that depend on the default year should pin the clock.
 
 **Example:**
 
@@ -466,6 +472,15 @@ console.log(wrappedData.monthlyData);
 - **Income vs expenses**: headline totals follow each category's net over the year, not the sign of each transaction. A category that paid out more than it received counts as spending (refunds reduce `totalExpenses`); one that received more than it paid out counts as income. Neither total can be negative. Transactions without a category fall back to their sign
 - **Year in progress**: when the selected year has not ended, daily averages, weekly velocity, streaks and the future projection only cover days up to today (`daysElapsed` in the result). Tests should pin the clock with `vi.setSystemTime`
 - Calculates all derived metrics automatically
+
+### Other calculations
+
+- `calculateHighlights(expenses, context)` (`src/utils/highlights.ts`): biggest purchase, most expensive day, regular payments and a spending personality. Called inside `transformToWrappedData`; transfers are never purchases
+- `calculateNetWorth(balances)` (`src/utils/netWorth.ts`): totals and per-account changes from `getAccountBalances`
+- `calculateYearComparison(current, previous, samePeriod?)` (`src/utils/yearComparison.ts`): compares two `WrappedData` results produced with the same settings
+- `formatMoney` / `formatPercentageChange` (`src/utils/format.ts`): shared formatting for the newer pages
+
+Pages that need optional data (`netWorth`, `yearComparison`, `highlights`) declare `isAvailable` in the `PAGES` list in `src/App.tsx` and are skipped when it is missing.
 
 ### Share card (`src/utils/shareCard.ts`)
 

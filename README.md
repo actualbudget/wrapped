@@ -15,6 +15,10 @@ A beautiful year-in-review application for your Actual Budget data, styled like 
 - 🔒 **Privacy First**: All processing happens in your browser - your data never leaves your device
 - ⌨️ **Keyboard Navigation**: Navigate with arrow keys (← →)
 - 📱 **Responsive Design**: Works on desktop and mobile devices, with swipe navigation on touch screens
+- 💰 **Net Worth**: How every account's balance changed over the year, on-budget and off
+- 📆 **Year on Year**: Spending, income and savings rate compared with the previous year
+- ✨ **Highlights**: Spending personality, biggest purchase, most expensive day and regular payments
+- 🗓️ **Any Year**: Pick any year your budget has transactions in from the settings menu
 - 🖼️ **Shareable Summary**: Download or share a summary image of your year, with an option to hide amounts
 - 🧪 **Well Tested**: Unit tests with Vitest and E2E tests with Playwright
 - ⚙️ **Flexible Filtering**: Toggle to include/exclude off-budget transactions, on-budget transfers, and cross-account transfers
@@ -91,6 +95,8 @@ yarn preview
    - Include/exclude budgeted transfers (transfers between on-budget and off-budget accounts)
    - Include all transfers (includes all transfer types, including between two on-budget accounts)
    - Override currency display
+   - Choose which year to view
+
 4. **Navigate Through Pages**: Use the Next/Previous buttons or arrow keys (← →) to navigate through the wrapped pages
 
 ## Technology Stack

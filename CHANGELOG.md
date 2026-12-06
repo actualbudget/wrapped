@@ -8,13 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- Net Worth page: change in the balance of every account over the year, with the start and end totals and the split between on-budget and off-budget accounts (`getAccountBalances`, `calculateNetWorth`). Balances match Actual's net worth report; starting balances of accounts added during the year are part of the change and are called out separately. Hovering an account shows its start and end balance, the change in money and percent, and whether it is on- or off-budget
+- Year-on-year page, shown when the previous year has spending: spending, income and savings rate against last year, spending month by month, and the categories that rose and fell most (`calculateYearComparison`). While the year is in progress, last year is cut off at the same date
 - Highlights page: a spending personality, the biggest purchase, the most expensive day and regular payments (payees paid about monthly for a similar amount) (`calculateHighlights`)
+- Year picker in the settings menu, listing every year the budget has transactions in
 - Shareable summary card on the final page: a 1080×1350 image with the savings rate, income/spent/saved, a few highlights and the top five spending categories, drawn in the browser (`src/utils/shareCard.ts`, `ShareCard` component). It can be downloaded as a PNG or sent to the system share sheet where the browser supports sharing files, and a "Hide amounts" option leaves only rates, shares, counts and names on the card
 - Mobile support: swipe left and right to move between pages (`useSwipeNavigation`; drags that start on a chart, a sideways-scrolling area or a form control are left alone), and `useIsMobile` / `useChartLayout` hooks that give charts phone-appropriate heights, margins and pie sizes
 
 ### Changed
 
+- The year shown is no longer fixed in code: it defaults to the current year from November and the previous year before that (`getDefaultYear`), falling back to the latest year the budget has transactions in (`pickYear`). `useActualData` now also returns `year`, `availableYears` and `changeYear`
 - `transformToWrappedData` takes a final `options` argument (`budgetCarryIn`, `budgetType`) and returns `allCategorySpending` and `highlights`
+- The "budgeted transfers" toggle is disabled while off-budget accounts are included, where it has no effect
 - Phone layout (screens up to 768px wide): navigation is a single compact row of previous, progress and next that clears the home indicator; the settings button is an icon in the corner that no longer covers page titles; stat cards sit two to a row; chart cards use the full width; the calendar legend stays pinned while the year scrolls sideways
 - Pages use dynamic viewport height and the viewport covers device safe areas
 
