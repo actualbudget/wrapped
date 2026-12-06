@@ -1846,6 +1846,9 @@ describe('transformToWrappedData', () => {
       expect(result.netSavings).toBe(0);
       // It is real for the totals but it is not a purchase
       expect(result.highlights?.biggestPurchase).toBeNull();
+      // ...and it did not happen at a spending pace
+      expect(result.spendingVelocity.spendingDays).toBe(0);
+      expect(Math.max(...result.spendingVelocity.weeklyData.map(w => w.totalSpending))).toBe(0);
     });
 
     it('still excludes one in an income category', () => {

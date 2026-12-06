@@ -813,8 +813,13 @@ export function transformToWrappedData(
     // The median day says more about a typical day than the mean, which one big purchase
     // drags up. Only days with spending count: with the empty days in, most budgets would
     // have a median of nothing.
+    // A starting balance that counts towards the totals (the other side of a loan) is not
+    // spending that happened on a day, so it is left out of the pace
+    const paceTransactions = expenseTransactions.filter(
+      t => resolvePayeeName(t).toLowerCase() !== 'starting balance',
+    );
     const spentByDay = new Map<string, number>();
-    expenseTransactions.forEach(t => {
+    paceTransactions.forEach(t => {
       spentByDay.set(t.date, (spentByDay.get(t.date) || 0) + integerToAmount(Math.abs(t.amount)));
     });
     const dailyTotals = [...spentByDay.values()].sort((a, b) => a - b);
@@ -833,7 +838,7 @@ export function transformToWrappedData(
       const calendarWeekEnd = endOfWeek(calendarWeekStart, { weekStartsOn: 0 });
       const weekStart = calendarWeekStart < yearStart ? yearStart : calendarWeekStart;
       const weekEnd = calendarWeekEnd > periodEnd ? periodEnd : calendarWeekEnd;
-      const weekTransactions = expenseTransactions.filter(t => {
+      const weekTransactions = paceTransactions.filter(t => {
         const date = parseISO(t.date);
         return date >= weekStart && date <= weekEnd;
       });

@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- A starting balance that counts towards the totals (the other side of a loan) no longer appears as a week of enormous spending on the pace chart, or in the typical spending day
 - A split transaction whose parent has a transfer payee (part of the payment going to another account) was counted twice: the parent's total and its children. Split parents are now always left out
 - Long account names no longer wrap over each other on the account charts: axis labels are cut to one line (`truncateLabel`), with the full name in the tooltip and legend
 - With off-budget accounts included, a transfer between an on-budget and an off-budget account was counted twice: once as spending and once as income. Both ends are now accounts being counted, so the transfer is left out of the totals (the "all transfers" setting still includes everything). The on-budget leg still counts against its category on the budget page
