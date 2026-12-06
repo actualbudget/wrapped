@@ -1,6 +1,6 @@
 import { getDay, parseISO } from 'date-fns';
 
-import type { Highlights, RecurringPayment } from '../types';
+import type { Highlights, PersonalityTrait, RecurringPayment } from '../types';
 
 export interface HighlightExpense {
   date: string; // yyyy-MM-dd
@@ -143,12 +143,8 @@ export function findRecurringPayments(expenses: HighlightExpense[]): RecurringPa
   return recurring.sort((a, b) => b.total - a.total);
 }
 
-function pickPersonality(
-  expenses: HighlightExpense[],
-  recurringTotal: number,
-  context: HighlightContext,
-): Highlights['personality'] {
-  const { totalIncome, totalExpenses, savingsRate, daysElapsed, topCategory } = context;
+/** The measurements the personality is chosen from */
+function spendingShape(expenses: HighlightExpense[], daysElapsed: number) {
   const purchases = expenses.filter(e => !e.isTransfer);
   const spent = purchases.reduce((sum, e) => sum + e.amount, 0);
   const weekendSpent = purchases
@@ -157,9 +153,83 @@ function pickPersonality(
       return day === 0 || day === 6;
     })
     .reduce((sum, e) => sum + e.amount, 0);
-  const weekendShare = spent > 0 ? (weekendSpent / spent) * 100 : 0;
   const spendingDays = new Set(purchases.map(e => e.date)).size;
-  const quietDays = Math.max(0, daysElapsed - spendingDays);
+  return {
+    purchases,
+    weekendShare: spent > 0 ? (weekendSpent / spent) * 100 : 0,
+    quietDays: Math.max(0, daysElapsed - spendingDays),
+  };
+}
+
+/**
+ * How the year scored on each thing a personality can be based on, so the page can show
+ * what the others would have needed. `share` is 0-1, for drawing a bar.
+ */
+function personalityTraits(
+  expenses: HighlightExpense[],
+  recurringTotal: number,
+  context: HighlightContext,
+): PersonalityTrait[] {
+  const { totalIncome, totalExpenses, savingsRate, daysElapsed, topCategory } = context;
+  const { purchases, weekendShare, quietDays } = spendingShape(expenses, daysElapsed);
+  const percent = (value: number) => `${Math.round(value)}%`;
+  const share = (value: number) => Math.min(1, Math.max(0, value / 100));
+  const traits: PersonalityTrait[] = [];
+
+  if (totalIncome > 0) {
+    traits.push({
+      label: 'Kept of what came in',
+      value: percent(savingsRate),
+      share: share(savingsRate),
+    });
+  }
+  if (topCategory) {
+    traits.push({
+      label: `Went on ${topCategory.name}`,
+      value: percent(topCategory.percentage),
+      share: share(topCategory.percentage),
+    });
+  }
+  if (purchases.length > 0) {
+    traits.push({
+      label: 'Spent at weekends',
+      value: percent(weekendShare),
+      share: share(weekendShare),
+    });
+  }
+  if (totalExpenses > 0) {
+    const regularShare = (recurringTotal / totalExpenses) * 100;
+    traits.push({
+      label: 'Went on regular payments',
+      value: percent(regularShare),
+      share: share(regularShare),
+    });
+  }
+  if (daysElapsed > 0) {
+    const quietShare = (quietDays / daysElapsed) * 100;
+    const perDay = purchases.length / daysElapsed;
+    traits.push({
+      label: 'Days with no spending',
+      value: percent(quietShare),
+      share: share(quietShare),
+    });
+    // Three purchases a day fills the bar
+    traits.push({
+      label: 'Purchases a day',
+      value: perDay.toFixed(1),
+      share: Math.min(1, perDay / 3),
+    });
+  }
+  return traits;
+}
+
+function pickPersonality(
+  expenses: HighlightExpense[],
+  recurringTotal: number,
+  context: HighlightContext,
+): Highlights['personality'] {
+  const { totalIncome, totalExpenses, savingsRate, daysElapsed, topCategory } = context;
+  const { purchases, weekendShare, quietDays } = spendingShape(expenses, daysElapsed);
 
   if (totalIncome > 0 && savingsRate >= 40) {
     return {
@@ -262,6 +332,9 @@ export function calculateHighlights(
     mostExpensiveDay,
     recurringPayments,
     recurringTotal,
-    personality: pickPersonality(expenses, recurringTotal, context),
+    personality: {
+      ...pickPersonality(expenses, recurringTotal, context),
+      traits: personalityTraits(expenses, recurringTotal, context),
+    },
   };
 }

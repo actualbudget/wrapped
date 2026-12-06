@@ -144,7 +144,11 @@ describe('PersonalityPage', () => {
         mostExpensiveDay: null,
         recurringPayments: [],
         recurringTotal: 0,
-        personality: { title: 'The Squirrel', description: 'You kept 47% of everything.' },
+        personality: {
+          title: 'The Squirrel',
+          description: 'You kept 47% of everything.',
+          traits: [{ label: 'Spent at weekends', value: '31%', share: 0.31 }],
+        },
       },
     });
 
@@ -153,6 +157,8 @@ describe('PersonalityPage', () => {
     expect(container.querySelector('#personality-page')).toBeInTheDocument();
     expect(screen.getByText('The Squirrel')).toBeInTheDocument();
     expect(screen.getByText('You kept 47% of everything.')).toBeInTheDocument();
+    expect(screen.getByText('Spent at weekends')).toBeInTheDocument();
+    expect(screen.getByText('31%')).toBeInTheDocument();
   });
 });
 

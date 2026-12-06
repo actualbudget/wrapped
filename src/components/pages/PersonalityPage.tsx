@@ -24,8 +24,7 @@ export function PersonalityPage({ data }: PersonalityPageProps) {
     );
   }
 
-  const purchases = data.transactionStats.totalCount;
-  const topCategory = data.topCategories.find(category => category.amount > 0);
+  const traits = personality.traits || [];
 
   return (
     <PageContainer id="personality-page">
@@ -76,32 +75,34 @@ export function PersonalityPage({ data }: PersonalityPageProps) {
           {personality.description}
         </motion.p>
 
-        <motion.div
-          className={styles.statsGrid}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 2.3 }}
-        >
-          {data.totalIncome > 0 && (
-            <div className={styles.statCard}>
-              <div className={styles.statValue}>
-                {data.savingsRate >= 0 ? '+' : ''}
-                {data.savingsRate.toFixed(1)}%
-              </div>
-              <div className={styles.statLabel}>Savings rate</div>
+        {traits.length > 0 && (
+          <motion.div
+            className={styles.listColumns}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 2.3 }}
+          >
+            <div className={styles.listCard}>
+              <div className={styles.listTitle}>What your year was made of</div>
+              {traits.map((trait, index) => (
+                <div key={trait.label} className={styles.trait}>
+                  <div className={styles.listRow}>
+                    <span className={styles.listName}>{trait.label}</span>
+                    <span className={styles.listValue}>{trait.value}</span>
+                  </div>
+                  <div className={styles.traitTrack}>
+                    <motion.div
+                      className={styles.traitFill}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${trait.share * 100}%` }}
+                      transition={{ delay: 2.5 + index * 0.12, duration: 0.7 }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-          )}
-          <div className={styles.statCard}>
-            <div className={styles.statValue}>{purchases.toLocaleString('en-US')}</div>
-            <div className={styles.statLabel}>Transactions</div>
-          </div>
-          {topCategory && (
-            <div className={styles.statCard}>
-              <div className={styles.statValue}>{Math.round(topCategory.percentage)}%</div>
-              <div className={styles.statLabel}>Went on {topCategory.categoryName}</div>
-            </div>
-          )}
-        </motion.div>
+          </motion.div>
+        )}
       </motion.div>
     </PageContainer>
   );

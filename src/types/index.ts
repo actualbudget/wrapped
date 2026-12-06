@@ -218,12 +218,23 @@ export interface RecurringPayment {
   total: number; // Total paid over the year
 }
 
+export interface PersonalityTrait {
+  label: string;
+  value: string; // Formatted for display, e.g. "47%"
+  share: number; // 0-1, for drawing a bar
+}
+
 export interface Highlights {
   biggestPurchase: { payee: string; category: string; amount: number; date: string } | null;
   mostExpensiveDay: { date: string; amount: number; transactionCount: number } | null;
   recurringPayments: RecurringPayment[]; // Largest yearly total first
   recurringTotal: number;
-  personality: { title: string; description: string; emoji?: string };
+  personality: {
+    title: string;
+    description: string;
+    emoji?: string;
+    traits?: PersonalityTrait[]; // What the personality was chosen from
+  };
 }
 
 export interface CategoryBudget {

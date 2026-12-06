@@ -89,6 +89,28 @@
   text-align: center;
 }
 
+.trait {
+  padding-bottom: 0.6rem;
+}
+
+.trait .listRow {
+  border-top: none;
+  padding-bottom: 0.3rem;
+}
+
+.traitTrack {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.traitFill {
+  height: 100%;
+  background: linear-gradient(90deg, #667eea 0%, #f093fb 100%);
+  border-radius: 4px;
+}
+
 .subheading {
   font-size: 1.5rem;
   font-weight: 700;

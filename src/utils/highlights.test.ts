@@ -136,6 +136,26 @@ describe('calculateHighlights', () => {
     expect(highlights.personality.title).toBeTruthy();
   });
 
+  it('reports the traits the personality is chosen from', () => {
+    const { traits } = calculateHighlights(
+      [
+        // Saturday and Monday, half the spending each
+        expense({ date: '2026-01-03', amount: 50 }),
+        expense({ date: '2026-01-05', amount: 50 }),
+      ],
+      { ...context, daysElapsed: 10, topCategory: { name: 'Food', percentage: 62 } },
+    ).personality;
+
+    expect(traits).toEqual([
+      { label: 'Kept of what came in', value: '10%', share: 0.1 },
+      { label: 'Went on Food', value: '62%', share: 0.62 },
+      { label: 'Spent at weekends', value: '50%', share: 0.5 },
+      { label: 'Went on regular payments', value: '0%', share: 0 },
+      { label: 'Days with no spending', value: '80%', share: 0.8 },
+      { label: 'Purchases a day', value: '0.2', share: 0.2 / 3 },
+    ]);
+  });
+
   it('chooses a personality from the shape of the year', () => {
     const title = (
       expenses: HighlightExpense[],
