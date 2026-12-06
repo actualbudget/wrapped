@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- A split transaction whose parent has a transfer payee (part of the payment going to another account) was counted twice: the parent's total and its children. Split parents are now always left out
+- With off-budget accounts included, a transfer between an on-budget and an off-budget account was counted twice: once as spending and once as income. Both ends are now accounts being counted, so the transfer is left out of the totals (the "all transfers" setting still includes everything). The on-budget leg still counts against its category on the budget page
 - A starting balance filed under a spending category is no longer discarded. Recording a loan as money received plus a negative starting balance on a loan account made the whole loan count as savings
 - Account Breakdown chart was blank with net totals on: an account that received more than it spent has a negative total, which a pie chart cannot draw. Those cases now render as a bar chart around a zero line
 - Future projection added only 11 months of savings to next year (January was held flat), understating the projected year-end figure

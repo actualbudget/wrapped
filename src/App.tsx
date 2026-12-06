@@ -212,7 +212,9 @@ function App() {
           <OnBudgetTransfersToggle
             includeOnBudgetTransfers={includeAllTransfers || includeOnBudgetTransfers}
             onToggle={handleOnBudgetTransfersToggle}
-            disabled={includeAllTransfers} // Disable when "Include All Transfers" is enabled
+            // No effect with all transfers on, or with off-budget accounts included (those
+            // transfers are then between two counted accounts)
+            disabled={includeAllTransfers || includeOffBudget}
           />
           <AllTransfersToggle
             includeAllTransfers={includeAllTransfers}

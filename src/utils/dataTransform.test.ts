@@ -780,7 +780,7 @@ describe('transformToWrappedData', () => {
         2026,
         true, // includeOffBudget = true (needed for off->on transfer)
         true, // includeOnBudgetTransfers = true
-        false, // includeAllTransfers = false
+        true, // includeAllTransfers = true (on<->off transfers are internal otherwise)
       );
 
       // Should show receiving account names, not source account names
@@ -1097,13 +1097,49 @@ describe('transformToWrappedData', () => {
         expect(result1.transactionStats.totalCount).toBe(0);
         expect(result1.totalExpenses).toBe(0);
 
-        // With includeOffBudget = true, off-budget transactions are included
-        // The transfer (off->on) is also included by default (includeOnBudgetTransfers = true)
+        // With includeOffBudget = true, off-budget transactions are included, but the
+        // transfer now runs between two counted accounts, so it is not spending
         const result2 = transformToWrappedData(transactions, [], payees, accounts, 2026, true);
 
-        // Both the regular transaction and the transfer are included
-        expect(result2.transactionStats.totalCount).toBe(2);
-        expect(result2.totalExpenses).toBe(300); // $100 + $200
+        expect(result2.transactionStats.totalCount).toBe(1);
+        expect(result2.totalExpenses).toBe(100);
+      });
+
+      it('does not count both legs of a transfer when off-budget accounts are included', () => {
+        const transactions: Transaction[] = [
+          createMockTransaction({ id: 't1', account: 'acc1', payee: 'payee1', amount: 300000 }),
+          // 1,000 moved from Checking to Investment: one leg in each account
+          createMockTransaction({ id: 't2', account: 'acc1', payee: 'toInv', amount: -100000 }),
+          createMockTransaction({ id: 't3', account: 'acc2', payee: 'toChk', amount: 100000 }),
+        ];
+        const accounts: Account[] = [
+          createMockAccount({ id: 'acc1', name: 'Checking', offbudget: false }),
+          createMockAccount({ id: 'acc2', name: 'Investment', offbudget: true }),
+        ];
+        const payees = [
+          { id: 'payee1', name: 'Employer' },
+          { id: 'toInv', name: '', transfer_acct: 'acc2' },
+          { id: 'toChk', name: '', transfer_acct: 'acc1' },
+        ];
+
+        const result = transformToWrappedData(transactions, [], payees, accounts, 2026, true);
+
+        expect(result.totalIncome).toBe(3000);
+        expect(result.totalExpenses).toBe(0);
+        expect(result.transactionStats.totalCount).toBe(1);
+
+        // "All transfers" still asks for everything
+        const everything = transformToWrappedData(
+          transactions,
+          [],
+          payees,
+          accounts,
+          2026,
+          true,
+          true,
+          true,
+        );
+        expect(everything.transactionStats.totalCount).toBe(3);
       });
 
       it('includes transfers from off-budget to on-budget when includeAllTransfers is on', () => {
@@ -1660,6 +1696,43 @@ describe('transformToWrappedData', () => {
     });
   });
 
+  describe('Split transactions paid partly to another account', () => {
+    it('counts the children once and not the parent, even when the parent is a transfer', () => {
+      const accounts: Account[] = [
+        createMockAccount({ id: 'acc1', name: 'Checking', offbudget: false }),
+        createMockAccount({ id: 'car', name: 'Car', offbudget: true }),
+      ];
+      const payees = [
+        { id: 'toCar', name: '', transfer_acct: 'car' },
+        { id: 'dealer', name: 'Dealer' },
+      ];
+      const transactions: Transaction[] = [
+        // Parent: 4,718 in total, with the transfer payee
+        createMockTransaction({ id: 'parent', account: 'acc1', payee: 'toCar', amount: -471800 }),
+        createMockTransaction({
+          id: 'child1',
+          parent_id: 'parent',
+          account: 'acc1',
+          payee: 'toCar',
+          category: 'carFund',
+          amount: -454900,
+        }),
+        createMockTransaction({
+          id: 'child2',
+          parent_id: 'parent',
+          account: 'acc1',
+          payee: 'dealer',
+          category: 'fees',
+          amount: -16900,
+        }),
+      ];
+
+      const result = transformToWrappedData(transactions, [], payees, accounts);
+
+      expect(result.totalExpenses).toBe(4718);
+      expect(result.transactionStats.totalCount).toBe(2);
+    });
+  });
   describe('Starting balances filed under a category', () => {
     const payees = [
       { id: 'dad', name: 'Dad' },

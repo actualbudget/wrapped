@@ -407,14 +407,11 @@ export function transformToWrappedData(
       // Collect transfer transactions (payees with transfer_acct field) - check early for parent split logic
       const isTransfer = t.payee && payeeIdToTransferAcct.has(t.payee);
 
-      // Exclude parent split transactions (no category AND no parent_id AND has child splits AND not a transfer)
-      // Parent split transactions represent the total but don't have categories themselves
-      // We identify them by checking if any child transactions point to this transaction's ID
-      // Child split transactions have parent_id and should be included
-      // Regular transactions have category and no parent_id and should be included
-      // Uncategorized transactions (no category, no parent_id, no children) should be included
-      // Transfers don't have categories but should be included (if toggles allow)
-      if (!t.parent_id && parentSplitIds.has(t.id) && !isTransfer) {
+      // A split's parent only carries the total: its children carry the amounts, categories
+      // and payees, so counting the parent as well would count the money twice. This holds
+      // even when the parent's payee is a transfer (a split where part goes to another
+      // account), because the transfer itself is one of the children.
+      if (!t.parent_id && parentSplitIds.has(t.id)) {
         return false;
       }
       if (isTransfer) {
@@ -455,12 +452,19 @@ export function transformToWrappedData(
           }
         }
 
-        // Apply includeAllTransfers filter
-        // When includeAllTransfers is true, include ALL transfers (on->on, on->off, off->on, off->off)
-        // When includeAllTransfers is false, it doesn't override includeOnBudgetTransfers for on->off/off->on
-        // but it still controls off->off transfers when includeOffBudget is also true
-
         if (isExcludedStartingBalance(t)) {
+          return false;
+        }
+
+        // With off-budget accounts included, both ends of an on<->off transfer are accounts
+        // being counted, so the money has not gone anywhere. Counting the two legs would add
+        // the same amount to income and to spending. They are left out of the totals (unless
+        // "all transfers" asks for everything) but the on-budget leg still reaches the budget
+        // comparison, because Actual counts it against its category.
+        if (includeOffBudget && !includeAllTransfers) {
+          if (!sourceIsOffBudget) {
+            transferTransactions.push(t);
+          }
           return false;
         }
 
