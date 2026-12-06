@@ -78,3 +78,49 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Phones: one compact row (previous, progress, next) that clears the home indicator */
+@media (max-width: 768px) {
+  .navigation {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .progress {
+    flex: 1;
+    order: 2;
+    margin-bottom: 0;
+    gap: 0.75rem;
+  }
+
+  .progressText {
+    min-width: 0;
+  }
+
+  .controls,
+  .buttons {
+    display: contents;
+  }
+
+  .button {
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+
+  .previous {
+    order: 1;
+  }
+
+  .next {
+    order: 3;
+  }
+
+  .buttonLabel {
+    display: none;
+  }
+}

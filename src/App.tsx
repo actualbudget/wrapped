@@ -22,6 +22,7 @@ import { TopPayeesPage } from './components/pages/TopPayeesPage';
 import { SettingsMenu } from './components/SettingsMenu';
 import { useActualData } from './hooks/useActualData';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useSwipeNavigation } from './hooks/useSwipeNavigation';
 
 import styles from './App.module.css';
 
@@ -156,6 +157,12 @@ function App() {
       setCurrentPage(currentPage - 1);
     }
   };
+
+  // Swipe between pages on touch screens (only once the pages are showing)
+  useSwipeNavigation(
+    () => data && handleNext(),
+    () => data && handlePrevious(),
+  );
 
   // Show connection form if no data loaded
   if (!data && !loading) {

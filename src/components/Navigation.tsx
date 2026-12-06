@@ -47,22 +47,26 @@ export function Navigation({ currentPage, totalPages, onNext, onPrevious }: Navi
       <div className={styles.controls}>
         <div className={styles.buttons}>
           <motion.button
-            className={styles.button}
+            className={`${styles.button} ${styles.previous}`}
+            aria-label="Previous"
             onClick={onPrevious}
             disabled={currentPage === 0}
             whileHover={{ scale: currentPage > 0 ? 1.05 : 1 }}
             whileTap={{ scale: currentPage > 0 ? 0.95 : 1 }}
           >
-            ← Previous
+            <span aria-hidden="true">←</span>
+            <span className={styles.buttonLabel}> Previous</span>
           </motion.button>
           <motion.button
-            className={styles.button}
+            className={`${styles.button} ${styles.next}`}
+            aria-label="Next"
             onClick={onNext}
             disabled={currentPage === totalPages - 1}
             whileHover={{ scale: currentPage < totalPages - 1 ? 1.05 : 1 }}
             whileTap={{ scale: currentPage < totalPages - 1 ? 0.95 : 1 }}
           >
-            Next →
+            <span className={styles.buttonLabel}>Next </span>
+            <span aria-hidden="true">→</span>
           </motion.button>
         </div>
       </div>

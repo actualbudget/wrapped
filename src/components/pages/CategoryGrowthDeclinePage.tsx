@@ -10,6 +10,7 @@ import {
   Cell,
 } from 'recharts';
 
+import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
 
@@ -26,6 +27,7 @@ const GROWTH_COLORS = {
 };
 
 export function CategoryGrowthDeclinePage({ data }: CategoryGrowthDeclinePageProps) {
+  const chart = useChartLayout();
   // Sort by percentage change, showing biggest increases and decreases
   const sortedGrowth = [...data.categoryGrowth]
     .sort((a, b) => Math.abs(b.percentageChange) - Math.abs(a.percentageChange))
@@ -74,8 +76,11 @@ export function CategoryGrowthDeclinePage({ data }: CategoryGrowthDeclinePagePro
         </motion.p>
 
         <div className={styles.chartContainer}>
-          <ResponsiveContainer width="100%" height={500}>
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 100, bottom: 5 }}>
+          <ResponsiveContainer width="100%" height={chart.height(500)}>
+            <BarChart
+              data={chartData}
+              margin={chart.margin({ top: 20, right: 30, left: 100, bottom: 5 })}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
               <XAxis dataKey="name" stroke="rgba(255, 255, 255, 0.8)" />
               <YAxis stroke="rgba(255, 255, 255, 0.8)" />

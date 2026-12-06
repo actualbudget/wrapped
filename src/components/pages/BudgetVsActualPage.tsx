@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
+import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
 
@@ -24,6 +25,7 @@ interface BudgetVsActualPageProps {
 }
 
 export function BudgetVsActualPage({ data }: BudgetVsActualPageProps) {
+  const chart = useChartLayout();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
   // Check if budget data is available
@@ -408,8 +410,11 @@ export function BudgetVsActualPage({ data }: BudgetVsActualPageProps) {
             >
               {selectedCategory.categoryName}
             </div>
-            <ResponsiveContainer width="100%" height={500}>
-              <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+            <ResponsiveContainer width="100%" height={chart.height(500)}>
+              <ComposedChart
+                data={chartData}
+                margin={chart.margin({ top: 20, right: 30, left: 20, bottom: 5 })}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
                 <XAxis dataKey="month" stroke="rgba(255, 255, 255, 0.8)" />
                 <YAxis

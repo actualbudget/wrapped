@@ -189,21 +189,55 @@
     font-size: 1.5rem;
   }
 
+  .sectionTitle {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .sectionSubtitle {
+    font-size: 1.1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  /* Two compact cards per row; a lone last card spans the full width */
   .statsGrid {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .statsGrid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .statCard {
+    padding: 1.25rem 0.75rem;
+    border-radius: 16px;
   }
 
   .statValue {
-    font-size: 2rem;
+    font-size: 1.75rem;
+  }
+
+  .statLabel {
+    font-size: 1rem;
+  }
+
+  /* Let charts use nearly the full screen width */
+  .chartContainer {
+    padding: 1rem 0.5rem;
+    margin: 1.25rem auto;
+    border-radius: 16px;
   }
 
   .largeNumber {
-    font-size: 4rem;
+    font-size: 3.5rem;
+    margin: 1rem 0;
   }
 
   .percentage {
     font-size: 5rem;
+    margin: 1rem 0;
   }
 
   .exportButton {
@@ -212,6 +246,6 @@
   }
 
   .categorySelect {
-    min-width: 250px;
+    min-width: 0;
   }
 }

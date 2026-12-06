@@ -1,5 +1,6 @@
 .container {
   min-height: 100vh;
+  min-height: 100dvh;
   padding: 4rem 2rem 12rem 2rem;
   margin-bottom: 4rem;
   display: flex;
@@ -9,9 +10,11 @@
   position: relative;
 }
 
+/* Phones: leave room for the settings button above and the navigation row below */
 @media (max-width: 768px) {
   .container {
-    padding: 2rem 1rem 10rem 1rem;
-    margin-bottom: 3rem;
+    padding: 5rem 1rem calc(6.5rem + env(safe-area-inset-bottom, 0px)) 1rem;
+    margin-bottom: 0;
+    justify-content: flex-start;
   }
 }

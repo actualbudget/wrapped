@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
+import { useChartLayout } from '../../hooks/useChartLayout';
 import { integerToAmount } from '../../services/fileApi';
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
@@ -23,6 +24,7 @@ interface MonthlyBreakdownPageProps {
 }
 
 export function MonthlyBreakdownPage({ data }: MonthlyBreakdownPageProps) {
+  const chart = useChartLayout();
   const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
 
   // Transaction statistics
@@ -115,11 +117,11 @@ export function MonthlyBreakdownPage({ data }: MonthlyBreakdownPageProps) {
         </motion.p>
 
         <div className={styles.chartContainer}>
-          <ResponsiveContainer width="100%" height={500}>
+          <ResponsiveContainer width="100%" height={chart.height(500)}>
             <BarChart
               key={Array.from(hiddenSeries).sort().join(',')}
               data={chartData}
-              margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+              margin={chart.margin({ top: 20, right: 30, left: 20, bottom: 5 })}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
               <XAxis dataKey="month" stroke="rgba(255, 255, 255, 0.8)" />

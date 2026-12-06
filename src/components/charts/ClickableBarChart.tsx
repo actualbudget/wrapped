@@ -11,6 +11,8 @@ import {
   TooltipProps,
 } from 'recharts';
 
+import { useChartLayout } from '../../hooks/useChartLayout';
+
 interface ChartDataItem {
   id: string; // Unique identifier for the item
   name: string; // Display name (may be truncated)
@@ -38,6 +40,7 @@ export function ClickableBarChart({
   xAxisFormatter,
   currencySymbol = '$',
 }: ClickableBarChartProps) {
+  const chart = useChartLayout();
   const [hiddenItems, setHiddenItems] = useState<Set<string>>(new Set());
 
   const handleItemClick = (itemId: string) => {
@@ -120,9 +123,12 @@ export function ClickableBarChart({
     };
   });
 
+  // Ten horizontal bars need more room than the usual phone chart height
+  const chartHeight = chart.isMobile ? Math.min(height, 440) : height;
+
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={transformedData} layout="vertical" margin={margin}>
+    <ResponsiveContainer width="100%" height={chartHeight}>
+      <BarChart data={transformedData} layout="vertical" margin={chart.margin(margin)}>
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
         <XAxis type="number" stroke="rgba(255, 255, 255, 0.8)" tickFormatter={xAxisFormatter} />
         <YAxis type="category" dataKey="name" stroke="rgba(255, 255, 255, 0.8)" width={90} />

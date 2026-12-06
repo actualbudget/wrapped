@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## 2026-12-06
 
+### Added
+
+- Mobile support: swipe left and right to move between pages (`useSwipeNavigation`; drags that start on a chart, a sideways-scrolling area or a form control are left alone), and `useIsMobile` / `useChartLayout` hooks that give charts phone-appropriate heights, margins and pie sizes
+
 ### Changed
+
+- Phone layout (screens up to 768px wide): navigation is a single compact row of previous, progress and next that clears the home indicator; the settings button is an icon in the corner that no longer covers page titles; stat cards sit two to a row; chart cards use the full width; the calendar legend stays pinned while the year scrolls sideways
+- Pages use dynamic viewport height and the viewport covers device safe areas
 
 - While the selected year is still in progress, daily averages, weekly velocity, spending streaks, the future projection and the calendar's average per day now cover only the days elapsed so far instead of assuming a full 365 days (`WrappedData.daysElapsed` exposes the count)
 - Category growth compares the first month with any transactions against the last finished month with any, instead of always January against December

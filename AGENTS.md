@@ -313,6 +313,21 @@ function AnimatedCounter({ value }: { value: number }) {
 - Counting up statistics
 - Smooth number transitions
 
+### `useIsMobile(): boolean` and `useChartLayout()`
+
+`useIsMobile` is true on screens up to 768px wide (the breakpoint used in the stylesheets). `useChartLayout` builds on it for Recharts sizing:
+
+- `height(desktop)`: the desktop height, capped on phones
+- `margin(desktop)`: the desktop margin with side gutters trimmed on phones
+- `radius(desktop)`: pie radius, shrunk on phones
+- `isMobile`: for anything else that needs to differ
+
+New charts should take their height, margin and radius from this hook rather than fixed numbers.
+
+### `useSwipeNavigation(onNext, onPrevious): void`
+
+Listens for quick horizontal swipes on touch screens and calls `onNext` (swipe left) or `onPrevious` (swipe right). Swipes that start on a chart (`.recharts-wrapper`), inside a sideways-scrolling element, on a form control, or on anything marked `data-no-swipe` are ignored so those keep their own drag behaviour.
+
 ### `useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val: T) => T)) => void]`
 
 A React hook that syncs state with localStorage, similar to `useState` but persists values across page reloads.

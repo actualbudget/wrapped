@@ -140,3 +140,17 @@
     max-width: 100%;
   }
 }
+
+/* Phones: the year scrolls sideways, so keep the legend pinned to the visible left edge */
+@media (max-width: 768px) {
+  .heatmap {
+    padding: 1rem;
+  }
+
+  .legend {
+    position: sticky;
+    left: 1rem;
+    width: max-content;
+    justify-content: flex-start;
+  }
+}

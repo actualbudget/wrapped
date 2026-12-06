@@ -16,6 +16,7 @@ import {
   TooltipProps,
 } from 'recharts';
 
+import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
 
@@ -88,6 +89,7 @@ const CustomTooltip = ({
 };
 
 export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
+  const chart = useChartLayout();
   const [hiddenAccounts, setHiddenAccounts] = useState<Set<string>>(new Set());
 
   // Create full chart data with account IDs for tracking
@@ -207,13 +209,13 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
         </motion.p>
 
         <div className={styles.chartContainer} style={{ overflow: 'hidden' }}>
-          <ResponsiveContainer width="100%" height={450}>
+          <ResponsiveContainer width="100%" height={chart.height(450)}>
             {hasNegativeValues ? (
               <BarChart
                 key={Array.from(hiddenAccounts).sort().join(',')}
                 data={chartData}
                 layout="vertical"
-                margin={{ top: 20, right: 30, bottom: 20, left: 20 }}
+                margin={chart.margin({ top: 20, right: 30, bottom: 20, left: 20 })}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
                 <XAxis
@@ -244,7 +246,7 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
             ) : (
               <PieChart
                 key={Array.from(hiddenAccounts).sort().join(',')}
-                margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+                margin={chart.margin({ top: 20, right: 20, bottom: 20, left: 20 })}
               >
                 <Pie
                   data={chartData}
@@ -252,7 +254,7 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
                   cy="50%"
                   labelLine={false}
                   label={false}
-                  outerRadius={120}
+                  outerRadius={chart.radius(120)}
                   fill="#8884d8"
                   dataKey="value"
                   animationBegin={0}

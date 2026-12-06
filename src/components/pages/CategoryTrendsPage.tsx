@@ -12,6 +12,7 @@ import {
   TooltipProps,
 } from 'recharts';
 
+import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
 
@@ -35,6 +36,7 @@ const TREND_COLORS = [
 ];
 
 export function CategoryTrendsPage({ data }: CategoryTrendsPageProps) {
+  const chart = useChartLayout();
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
 
   // Transform data for the chart
@@ -171,8 +173,11 @@ export function CategoryTrendsPage({ data }: CategoryTrendsPageProps) {
         </motion.p>
 
         <div className={styles.chartContainer}>
-          <ResponsiveContainer width="100%" height={500}>
-            <LineChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+          <ResponsiveContainer width="100%" height={chart.height(500)}>
+            <LineChart
+              data={chartData}
+              margin={chart.margin({ top: 20, right: 30, left: 20, bottom: 5 })}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
               <XAxis dataKey="month" stroke="rgba(255, 255, 255, 0.8)" />
               <YAxis

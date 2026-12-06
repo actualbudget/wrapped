@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend } from 'recharts';
 
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
+import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
 
@@ -14,6 +15,7 @@ interface SavingsRatePageProps {
 const SAVINGS_COLORS = ['#43e97b', '#764ba2'];
 
 export function SavingsRatePage({ data }: SavingsRatePageProps) {
+  const chart = useChartLayout();
   const animatedRate = useAnimatedNumber(data.savingsRate, 1500, 1);
   const savingsAmount = Math.max(0, data.netSavings);
   const expensesAmount = data.totalExpenses;
@@ -61,7 +63,7 @@ export function SavingsRatePage({ data }: SavingsRatePageProps) {
         </motion.div>
 
         <div className={styles.chartContainer}>
-          <ResponsiveContainer width="100%" height={400}>
+          <ResponsiveContainer width="100%" height={chart.height(400)}>
             <PieChart>
               <Pie
                 data={chartData}
@@ -69,7 +71,7 @@ export function SavingsRatePage({ data }: SavingsRatePageProps) {
                 cy="50%"
                 labelLine={false}
                 label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
-                outerRadius={150}
+                outerRadius={chart.radius(150)}
                 fill="#8884d8"
                 dataKey="value"
                 animationBegin={0}
