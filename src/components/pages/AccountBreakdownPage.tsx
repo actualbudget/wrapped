@@ -18,6 +18,7 @@ import {
 
 import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
+import { truncateLabel } from '../../utils/format';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -209,7 +210,15 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
         </motion.p>
 
         <div className={styles.chartContainer} style={{ overflow: 'hidden' }}>
-          <ResponsiveContainer width="100%" height={chart.height(450)}>
+          <ResponsiveContainer
+            width="100%"
+            // Bars need a row per account plus room for the legend, however many accounts
+            height={
+              hasNegativeValues
+                ? Math.max(chart.height(450), chartData.length * 34 + 200)
+                : chart.height(450)
+            }
+          >
             {hasNegativeValues ? (
               <BarChart
                 key={Array.from(hiddenAccounts).sort().join(',')}
@@ -229,7 +238,10 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
                   type="category"
                   dataKey="name"
                   stroke="rgba(255, 255, 255, 0.8)"
-                  width={110}
+                  width={chart.isMobile ? 104 : 170}
+                  tick={{ fontSize: chart.isMobile ? 11 : 13 }}
+                  tickFormatter={name => truncateLabel(String(name), chart.isMobile ? 14 : 22)}
+                  interval={0}
                 />
                 <ReferenceLine x={0} stroke="rgba(255, 255, 255, 0.5)" />
                 <Tooltip
