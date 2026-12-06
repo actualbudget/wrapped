@@ -90,8 +90,8 @@ export function ConnectionForm({
               </div>
             </div>
             <small id="file-help" className={styles.helpText}>
-              Export your budget from Actual Budget (Settings → Advanced → Export budget) and upload
-              the .zip file here
+              Export your budget from Actual Budget (Settings → Export data) and upload the .zip
+              file here
             </small>
           </div>
 

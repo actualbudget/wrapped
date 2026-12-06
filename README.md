@@ -56,7 +56,7 @@ yarn install
 Before you can use the app, you need to export your budget from Actual Budget:
 
 1. Open Actual Budget
-2. Go to **Settings → Advanced → Export budget**
+2. Go to **Settings** and click **Export data**
 3. Save the exported `.zip` file to your computer
 
 ### Running the Application
