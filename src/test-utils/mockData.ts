@@ -335,6 +335,7 @@ export function createMockWrappedData(overrides?: Partial<WrappedData>): Wrapped
 
   return {
     year: 2026,
+    daysElapsed: 365,
     totalIncome: 60000,
     totalExpenses: 36000,
     netSavings: 24000,

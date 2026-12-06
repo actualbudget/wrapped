@@ -13,7 +13,7 @@ import {
   shutdown,
   clearBudget,
 } from '../services/fileApi';
-import type { WrappedData } from '../types';
+import type { BudgetAmount, WrappedData } from '../types';
 import { getErrorMessage, isFileApiError } from '../types/errors';
 import { DEFAULT_YEAR } from '../utils/constants';
 import { transformToWrappedData } from '../utils/dataTransform';
@@ -28,9 +28,7 @@ interface RawBudgetData {
 export function useActualData() {
   const [data, setData] = useState<WrappedData | null>(null);
   const [rawData, setRawData] = useState<RawBudgetData | null>(null);
-  const [budgetData, setBudgetData] = useState<
-    Array<{ categoryId: string; month: string; budgetedAmount: number }> | undefined
-  >(undefined);
+  const [budgetData, setBudgetData] = useState<BudgetAmount[] | undefined>(undefined);
   const [groupSortOrders, setGroupSortOrders] = useState<Map<string, number>>(new Map());
   const [groupTombstones, setGroupTombstones] = useState<Map<string, boolean>>(new Map());
   const [currencySymbol, setCurrencySymbol] = useState<string>('$');
@@ -46,7 +44,7 @@ export function useActualData() {
       includeOnBudgetTransfers: boolean,
       includeAllTransfers: boolean,
       currencySymbol: string,
-      budgetData?: Array<{ categoryId: string; month: string; budgetedAmount: number }>,
+      budgetData?: BudgetAmount[],
       groupSortOrders: Map<string, number> = new Map(),
       groupTombstones: Map<string, boolean> = new Map(),
       includeIncomeInCategories: boolean = true, // Default to true (new net calculation mode)
@@ -117,11 +115,7 @@ export function useActualData() {
         }
 
         // Fetch budget data and group sort orders (non-blocking - returns empty array/map if unavailable)
-        let fetchedBudgetData: Array<{
-          categoryId: string;
-          month: string;
-          budgetedAmount: number;
-        }> = [];
+        let fetchedBudgetData: BudgetAmount[] = [];
         let fetchedGroupSortOrders = new Map<string, number>();
         let fetchedGroupTombstones = new Map<string, boolean>();
         try {

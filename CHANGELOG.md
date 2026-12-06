@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to date-based versioning with entries grouped by date.
 
+## 2026-12-06
+
+### Changed
+
+- While the selected year is still in progress, daily averages, weekly velocity, spending streaks, the future projection and the calendar's average per day now cover only the days elapsed so far instead of assuming a full 365 days (`WrappedData.daysElapsed` exposes the count)
+- Category growth compares the first month with any transactions against the last finished month with any, instead of always January against December
+- Budget comparison nets refunds and other inflows against a category's spending (income categories excluded) and honours Actual's "rollover overspending" flag (`carryover`) when carrying balances between months; `getBudgetedAmounts` now returns that flag
+- Future Projection shows the monthly shortfall when spending exceeds income, replacing the "Months Until Zero Savings" card (`monthsUntilZero` is now `0` when overspent, `null` otherwise)
+- Added a shared `BudgetAmount` type for budget rows
+
+### Fixed
+
+- Account Breakdown chart was blank with net totals on: an account that received more than it spent has a negative total, which a pie chart cannot draw. Those cases now render as a bar chart around a zero line
+- Future projection added only 11 months of savings to next year (January was held flat), understating the projected year-end figure
+- Yearly budget variance (per category and overall) summed each month's effective budget, counting carry forward repeatedly; it is now actual minus budgeted
+- Category trends showed nothing for transfer categories and counted those transfers under "Uncategorized"
+- Spending velocity labelled the first week "Week 0" and averaged partial first and last weeks over 7 days
+- Intro page always said "12 months"; it now counts months that have transactions
+- Top category percentage was `NaN` or `Infinity` when there were no expenses
+- Day-of-week average transaction size divided expense totals by a count that included income when net totals are off
+- Busiest day and milestone dates were parsed as UTC and could display a day early in timezones behind UTC
+
 ## 2026-12-05
 
 ### Changed

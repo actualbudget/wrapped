@@ -154,6 +154,13 @@ export interface FutureProjection {
   projectedYearEndSavings: number;
 }
 
+export interface BudgetAmount {
+  categoryId: string;
+  month: string;
+  budgetedAmount: number;
+  carryover?: boolean; // Actual's "rollover overspending" flag for this category and month
+}
+
 export interface CategoryBudget {
   categoryId: string;
   categoryName: string;
@@ -192,6 +199,7 @@ export interface BudgetComparisonData {
 
 export interface WrappedData {
   year: number;
+  daysElapsed?: number; // Days of the year covered so far (the full year once it has ended)
   totalIncome: number;
   totalExpenses: number;
   netSavings: number;

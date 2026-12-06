@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 
 import type { Transaction, Account, Category } from '../types';
 import { transformToWrappedData } from './dataTransform';
@@ -9,6 +9,17 @@ vi.mock('../services/fileApi', () => ({
 }));
 
 describe('transformToWrappedData', () => {
+  // Fixtures are dated 2026. Pin "today" to after that year so it counts as complete;
+  // the in-progress behaviour has its own tests below.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 15));
+  });
+
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   const createMockTransaction = (overrides?: Partial<Transaction>): Transaction => ({
     id: 't1',
     account: 'acc1',
@@ -2323,6 +2334,251 @@ describe('transformToWrappedData', () => {
         cat => cat.categoryId === 'cat1',
       );
       expect(category?.categoryName).toBe('Active Category');
+    });
+  });
+
+  describe('Calculation accuracy', () => {
+    const budgetFor = (
+      transactions: Transaction[],
+      categories: Category[],
+      budgetData: Array<{
+        categoryId: string;
+        month: string;
+        budgetedAmount: number;
+        carryover?: boolean;
+      }>,
+    ) =>
+      transformToWrappedData(
+        transactions,
+        categories,
+        [],
+        [createMockAccount()],
+        2026,
+        false,
+        true,
+        false,
+        '$',
+        budgetData,
+      ).budgetComparison!;
+
+    it('reports transfer categories in category trends', () => {
+      const accounts = [
+        createMockAccount({ id: 'acc1', name: 'Checking' }),
+        createMockAccount({ id: 'acc2', name: 'Savings', offbudget: true }),
+      ];
+      const payees = [{ id: 'p-transfer', name: '', transfer_acct: 'acc2' }];
+      const transactions = [
+        createMockTransaction({
+          id: 't1',
+          date: '2026-03-10',
+          amount: -50000,
+          payee: 'p-transfer',
+        }),
+        createMockTransaction({ id: 't2', date: '2026-03-11', amount: -2000 }),
+      ];
+
+      const result = transformToWrappedData(transactions, [], payees, accounts);
+
+      const transferTrend = result.categoryTrends.find(t => t.categoryId === 'transfer:acc2');
+      expect(transferTrend?.monthlyData[2].amount).toBe(500);
+      const uncategorizedTrend = result.categoryTrends.find(t => t.categoryId === 'uncategorized');
+      expect(uncategorizedTrend?.monthlyData[2].amount).toBe(20);
+    });
+
+    it('numbers weeks from 1 and averages a short first week over its own days', () => {
+      // 1 January 2026 is a Thursday, so the first Sunday-to-Saturday week has 3 days
+      const transactions = [createMockTransaction({ date: '2026-01-02', amount: -30000 })];
+
+      const result = transformToWrappedData(transactions, [], [], []);
+
+      const [firstWeek] = result.spendingVelocity.weeklyData;
+      expect(firstWeek.week).toBe('Week 1');
+      expect(firstWeek.totalSpending).toBe(300);
+      expect(firstWeek.averagePerDay).toBe(100);
+    });
+
+    it('averages day-of-week spending over expenses only when income is not netted', () => {
+      const transactions = [
+        createMockTransaction({ id: 't1', date: '2026-01-14', amount: -10000 }),
+        createMockTransaction({ id: 't2', date: '2026-01-14', amount: -20000 }),
+        createMockTransaction({ id: 't3', date: '2026-01-14', amount: 500000 }),
+      ];
+
+      const result = transformToWrappedData(
+        transactions,
+        [],
+        [],
+        [],
+        2026,
+        false,
+        true,
+        false,
+        '$',
+        undefined,
+        new Map(),
+        new Map(),
+        false,
+      );
+
+      const wednesday = result.dayOfWeekSpending.find(d => d.dayName === 'Wednesday');
+      expect(wednesday?.transactionCount).toBe(3);
+      expect(wednesday?.averageTransactionSize).toBe(150);
+    });
+
+    it('projects twelve full months of savings for next year', () => {
+      const transactions = [
+        createMockTransaction({ id: 't1', date: '2026-06-01', amount: 3650000 }),
+        createMockTransaction({ id: 't2', date: '2026-06-02', amount: -1825000 }),
+      ];
+
+      const result = transformToWrappedData(transactions, [], [], []);
+
+      const { monthlyProjections, projectedYearEndSavings, dailyNetSavings } =
+        result.futureProjection;
+      expect(dailyNetSavings).toBeCloseTo(50);
+      const monthly = 50 * 30.44;
+      expect(monthlyProjections[0].cumulativeSavings).toBeCloseTo(18250 + monthly);
+      expect(projectedYearEndSavings).toBeCloseTo(18250 + 12 * monthly);
+      expect(result.futureProjection.monthsUntilZero).toBeNull();
+    });
+
+    it('reports zero months until zero when the year ended overspent', () => {
+      const overspent = transformToWrappedData(
+        [
+          createMockTransaction({ id: 't1', date: '2026-01-05', amount: 100000 }),
+          createMockTransaction({ id: 't2', date: '2026-01-06', amount: -500000 }),
+        ],
+        [],
+        [],
+        [],
+      );
+      expect(overspent.futureProjection.monthsUntilZero).toBe(0);
+    });
+
+    it('measures category growth between the first and last months with activity', () => {
+      const categories = [createMockCategory({ id: 'cat1', name: 'Groceries' })];
+      const transactions = [
+        createMockTransaction({ id: 't1', date: '2026-03-10', amount: -10000, category: 'cat1' }),
+        createMockTransaction({ id: 't2', date: '2026-05-10', amount: -12000, category: 'cat1' }),
+        createMockTransaction({ id: 't3', date: '2026-08-10', amount: -15000, category: 'cat1' }),
+      ];
+
+      const result = transformToWrappedData(transactions, categories, [], []);
+
+      const growth = result.categoryGrowth.find(c => c.categoryId === 'cat1');
+      expect(growth?.firstMonthAmount).toBe(100);
+      expect(growth?.lastMonthAmount).toBe(150);
+      expect(growth?.percentageChange).toBe(50);
+    });
+
+    it('does not count carry forward twice in yearly budget variance', () => {
+      const categories = [createMockCategory({ id: 'cat1', name: 'Groceries' })];
+      const budget = budgetFor(
+        [createMockTransaction({ date: '2026-03-10', amount: -25000, category: 'cat1' })],
+        categories,
+        [
+          { categoryId: 'cat1', month: 'January', budgetedAmount: 100 },
+          { categoryId: 'cat1', month: 'February', budgetedAmount: 100 },
+          { categoryId: 'cat1', month: 'March', budgetedAmount: 100 },
+        ],
+      );
+
+      const groceries = budget.categoryBudgets.find(c => c.categoryId === 'cat1')!;
+      expect(groceries.monthlyBudgets[2].carryForward).toBe(200);
+      expect(groceries.monthlyBudgets[2].effectiveBudget).toBe(300);
+      expect(groceries.totalBudgeted).toBe(300);
+      expect(groceries.totalActual).toBe(250);
+      expect(groceries.totalVariance).toBe(-50);
+      expect(budget.overallVariance).toBe(-50);
+    });
+
+    it('nets refunds against category spending in the budget comparison', () => {
+      const categories = [
+        createMockCategory({ id: 'cat1', name: 'Clothing' }),
+        createMockCategory({ id: 'inc', name: 'Salary', is_income: true }),
+      ];
+      const budget = budgetFor(
+        [
+          createMockTransaction({ id: 't1', date: '2026-02-03', amount: -8000, category: 'cat1' }),
+          createMockTransaction({ id: 't2', date: '2026-02-20', amount: 3000, category: 'cat1' }),
+          createMockTransaction({ id: 't3', date: '2026-02-25', amount: 200000, category: 'inc' }),
+        ],
+        categories,
+        [{ categoryId: 'cat1', month: 'February', budgetedAmount: 100 }],
+      );
+
+      const clothing = budget.categoryBudgets.find(c => c.categoryId === 'cat1')!;
+      expect(clothing.monthlyBudgets[1].actualAmount).toBe(50);
+      expect(budget.categoryBudgets.find(c => c.categoryId === 'inc')).toBeUndefined();
+    });
+
+    it('carries overspending forward only when rollover is switched on', () => {
+      const categories = [createMockCategory({ id: 'cat1', name: 'Groceries' })];
+      const transactions = [
+        createMockTransaction({ date: '2026-01-10', amount: -15000, category: 'cat1' }),
+      ];
+      const months = (carryover: boolean) => [
+        { categoryId: 'cat1', month: 'January', budgetedAmount: 100, carryover },
+        { categoryId: 'cat1', month: 'February', budgetedAmount: 100 },
+      ];
+
+      const withoutRollover = budgetFor(transactions, categories, months(false));
+      expect(withoutRollover.categoryBudgets[0].monthlyBudgets[1].carryForward).toBe(0);
+
+      const withRollover = budgetFor(transactions, categories, months(true));
+      expect(withRollover.categoryBudgets[0].monthlyBudgets[1].carryForward).toBe(-50);
+      expect(withRollover.categoryBudgets[0].monthlyBudgets[1].effectiveBudget).toBe(50);
+    });
+
+    describe('while the year is still in progress', () => {
+      beforeAll(() => {
+        vi.setSystemTime(new Date(2026, 3, 10, 12)); // 10 April 2026, day 100 of the year
+      });
+
+      afterAll(() => {
+        vi.setSystemTime(new Date(2027, 0, 15));
+      });
+
+      const transactions = [
+        createMockTransaction({ id: 't1', date: '2026-01-10', amount: 2000000 }),
+        createMockTransaction({ id: 't2', date: '2026-02-10', amount: -400000, category: 'cat1' }),
+        createMockTransaction({ id: 't3', date: '2026-03-10', amount: -600000, category: 'cat1' }),
+        createMockTransaction({ id: 't4', date: '2026-04-05', amount: -100000, category: 'cat1' }),
+      ];
+
+      it('bases daily averages and projections on the days elapsed', () => {
+        const result = transformToWrappedData(transactions, [], [], []);
+
+        expect(result.daysElapsed).toBe(100);
+        expect(result.spendingVelocity.dailyAverage).toBe(110);
+        expect(result.futureProjection.dailyAverageIncome).toBe(200);
+        expect(result.futureProjection.dailyNetSavings).toBe(90);
+      });
+
+      it('does not treat future days as a no-spending streak', () => {
+        const result = transformToWrappedData(transactions, [], [], []);
+
+        expect(result.spendingStreaks.totalNoSpendingDays).toBe(97);
+        expect(result.spendingStreaks.longestNoSpendingStreak.days).toBe(40);
+        expect(result.spendingStreaks.longestNoSpendingStreak.endDate).toBe('2026-02-09');
+        const { weeklyData } = result.spendingVelocity;
+        const lastWeek = weeklyData[weeklyData.length - 1];
+        expect(lastWeek.week).toBe('Week 15');
+      });
+
+      it('ignores the unfinished month when measuring category growth', () => {
+        const result = transformToWrappedData(
+          transactions,
+          [createMockCategory({ id: 'cat1', name: 'Groceries' })],
+          [],
+          [],
+        );
+
+        // First active month is January (income only), last finished month is March
+        const growth = result.categoryGrowth.find(c => c.categoryId === 'cat1');
+        expect(growth?.firstMonthAmount).toBe(0);
+        expect(growth?.lastMonthAmount).toBe(6000);
+      });
     });
   });
 });

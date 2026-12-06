@@ -83,13 +83,12 @@ describe('FutureProjectionPage', () => {
     expect(screen.getByText('$65.75')).toBeInTheDocument();
   });
 
-  it('displays months until zero when applicable', () => {
+  it('displays the monthly shortfall when spending exceeds income', () => {
     const mockData = createMockWrappedData({
-      futureProjection: createMockFutureProjection({ monthsUntilZero: 8 }),
+      futureProjection: createMockFutureProjection({ monthsUntilZero: 0 }),
     });
     render(<FutureProjectionPage data={mockData} />);
-    expect(screen.getByText('Months Until Zero Savings')).toBeInTheDocument();
-    expect(screen.getByText('8')).toBeInTheDocument();
+    expect(screen.getByText('Overspent Per Month At This Pace')).toBeInTheDocument();
   });
 
   it('displays growth message when savings continue growing', () => {

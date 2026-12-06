@@ -439,6 +439,7 @@ console.log(wrappedData.monthlyData);
   - Only non-merged deleted categories show the "deleted: " prefix
 - Handles deleted categories/payees (marks with "deleted: " prefix for non-merged deleted categories)
 - Converts amounts from cents to dollars
+- **Year in progress**: when the selected year has not ended, daily averages, weekly velocity, streaks and the future projection only cover days up to today (`daysElapsed` in the result). Tests should pin the clock with `vi.setSystemTime`
 - Calculates all derived metrics automatically
 
 ## Type Definitions

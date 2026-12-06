@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns';
 import { motion } from 'framer-motion';
 import {
   LineChart,
@@ -56,7 +57,6 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
   };
 
   // Prepare next year's projected data (all 12 months starting from January)
-  // The data transformation already ensures January starts at December's value
   const projectedData = data.futureProjection.monthlyProjections.map(projection => ({
     month: projection.month.substring(0, 3),
     fullMonth: projection.month,
@@ -71,7 +71,7 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
   const milestonePoints = data.savingsMilestones
     .map(milestone => {
       // Find the month when the milestone was reached by checking actualData
-      const milestoneDate = new Date(milestone.date);
+      const milestoneDate = parseISO(milestone.date);
       const monthNames = [
         'Jan',
         'Feb',
@@ -296,9 +296,12 @@ export function FutureProjectionPage({ data }: FutureProjectionPageProps) {
           {data.futureProjection.monthsUntilZero !== null ? (
             <div className={styles.statCard}>
               <div className={styles.statValue} style={{ color: '#f87171' }}>
-                {data.futureProjection.monthsUntilZero}
+                {data.currencySymbol}
+                {Math.abs(
+                  data.futureProjection.monthlyProjections[0]?.projectedNetSavings ?? 0,
+                ).toLocaleString('en-US', { maximumFractionDigits: 0 })}
               </div>
-              <div className={styles.statLabel}>Months Until Zero Savings</div>
+              <div className={styles.statLabel}>Overspent Per Month At This Pace</div>
             </div>
           ) : (
             <div className={styles.statCard}>

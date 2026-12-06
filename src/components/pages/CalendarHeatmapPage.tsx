@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 
@@ -15,6 +16,8 @@ interface CalendarHeatmapPageProps {
 export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
   const [viewMode, setViewMode] = useState<'count' | 'amount'>('count');
   const totalTransactions = data.calendarData.reduce((sum, day) => sum + day.count, 0);
+  // Average over the days that have happened so far, not always a full year
+  const daysElapsed = data.daysElapsed || data.calendarData.length || 365;
   const busiestDay = data.calendarData.reduce(
     (max, day) => (day.count > max.count ? day : max),
     data.calendarData[0] || { date: '', count: 0, amount: 0 },
@@ -101,14 +104,14 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
             <div
               style={{ fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.6)', marginTop: '0.5rem' }}
             >
-              {new Date(busiestDay.date).toLocaleDateString('en-US', {
+              {parseISO(busiestDay.date).toLocaleDateString('en-US', {
                 month: 'short',
                 day: 'numeric',
               })}
             </div>
           </div>
           <div className={styles.statCard}>
-            <div className={styles.statValue}>{(totalTransactions / 365).toFixed(1)}</div>
+            <div className={styles.statValue}>{(totalTransactions / daysElapsed).toFixed(1)}</div>
             <div className={styles.statLabel}>Avg Transactions/Day</div>
           </div>
         </motion.div>

@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 
-import type { Transaction, Account, Category } from '../types';
+import type { Transaction, Account, BudgetAmount, Category } from '../types';
 import {
   DatabaseError,
   FileValidationError,
@@ -484,9 +484,7 @@ export async function clearBudget(): Promise<void> {
  * Get budgeted amounts from database
  * Queries the zero_budgets table directly (schema is known)
  */
-export async function getBudgetedAmounts(
-  year: number,
-): Promise<Array<{ categoryId: string; month: string; budgetedAmount: number }>> {
+export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> {
   if (!db) {
     throw new DatabaseError('Database not loaded. Call initialize() first.');
   }
@@ -500,7 +498,8 @@ export async function getBudgetedAmounts(
     const yearEnd = year * 100 + 12; // e.g., 202512
 
     // Query zero_budgets table directly with parameterized query
-    const sql = 'SELECT month, category, amount FROM zero_budgets WHERE month >= ? AND month <= ?';
+    const sql =
+      'SELECT month, category, amount, carryover FROM zero_budgets WHERE month >= ? AND month <= ?';
     const budgetRows = query(sql, [yearStart, yearEnd]);
 
     // Month names for conversion
@@ -523,14 +522,18 @@ export async function getBudgetedAmounts(
     // Note: Budget amounts are physically transferred in zero_budgets when categories are deleted,
     // so we use category IDs directly (no category_mapping resolution needed for budgets)
     const budgetMap = new Map<string, Map<string, number>>(); // categoryId -> month -> amount
+    const carryoverMonths = new Set<string>(); // `${categoryId}:${month}` with rollover on
 
     for (const row of budgetRows) {
       const categoryId = String(row.category || '');
       const monthInt = Number(row.month || 0);
       const amount = Number(row.amount || 0);
 
-      // Skip if missing required data
-      if (!categoryId || !monthInt || amount === 0) {
+      // "Rollover overspending" flag: overspending in this month carries into the next
+      const carryover = Number(row.carryover || 0) === 1;
+
+      // Skip if missing required data (a zero budget still matters when it rolls over)
+      if (!categoryId || !monthInt || (amount === 0 && !carryover)) {
         continue;
       }
 
@@ -551,16 +554,20 @@ export async function getBudgetedAmounts(
       const monthMap = budgetMap.get(categoryId)!;
       const currentAmount = monthMap.get(monthStr) || 0;
       monthMap.set(monthStr, currentAmount + budgetedAmount);
+      if (carryover) {
+        carryoverMonths.add(`${categoryId}:${monthStr}`);
+      }
     }
 
     // Convert map back to array format
-    const result: Array<{ categoryId: string; month: string; budgetedAmount: number }> = [];
+    const result: BudgetAmount[] = [];
     budgetMap.forEach((monthMap, categoryId) => {
       monthMap.forEach((budgetedAmount, month) => {
         result.push({
           categoryId,
           month,
           budgetedAmount,
+          carryover: carryoverMonths.has(`${categoryId}:${month}`),
         });
       });
     });

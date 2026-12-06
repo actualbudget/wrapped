@@ -12,7 +12,8 @@ interface IntroPageProps {
 
 export function IntroPage({ data, onNext }: IntroPageProps) {
   const transactionCount = data.allTransactions?.length || 0;
-  const monthCount = data.monthlyData.length;
+  // Only count months that actually have activity
+  const monthCount = data.monthlyData.filter(m => m.income !== 0 || m.expenses !== 0).length;
 
   return (
     <PageContainer id="intro-page">
@@ -67,7 +68,8 @@ export function IntroPage({ data, onNext }: IntroPageProps) {
             <strong style={{ color: '#667eea' }}>{transactionCount.toLocaleString('en-US')}</strong>{' '}
             transactions
             <br />
-            across <strong style={{ color: '#764ba2' }}>{monthCount}</strong> months this year
+            across <strong style={{ color: '#764ba2' }}>{monthCount}</strong>{' '}
+            {monthCount === 1 ? 'month' : 'months'} this year
           </motion.p>
 
           <motion.div

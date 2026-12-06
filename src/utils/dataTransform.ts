@@ -9,6 +9,7 @@ import {
   eachWeekOfInterval,
   differenceInDays,
   endOfMonth,
+  endOfDay,
 } from 'date-fns';
 
 import { integerToAmount } from '../services/fileApi';
@@ -31,6 +32,7 @@ import type {
   CategoryGrowth,
   SavingsMilestone,
   FutureProjection,
+  BudgetAmount,
   BudgetComparisonData,
   CategoryBudget,
 } from '../types';
@@ -58,9 +60,16 @@ const MONTHS = [
  */
 function calculateBudgetComparison(
   expenseTransactions: Transaction[],
+  incomeTransactions: Transaction[],
   transferTransactions: Transaction[],
-  _categories: Array<{ id: string; name: string; tombstone?: boolean; group?: string }>,
-  budgetData: Array<{ categoryId: string; month: string; budgetedAmount: number }>,
+  categories: Array<{
+    id: string;
+    name: string;
+    tombstone?: boolean;
+    group?: string;
+    is_income?: boolean;
+  }>,
+  budgetData: BudgetAmount[],
   accountOffbudgetMap: Map<string, boolean>,
   categoryIdToName: Map<string, string>,
   categoryIdToGroup: Map<string, string>,
@@ -75,12 +84,17 @@ function calculateBudgetComparison(
 
   // Create a map of budget data: categoryId -> month -> budgetedAmount
   const budgetMap = new Map<string, Map<string, number>>();
+  // Category/month pairs where Actual's "rollover overspending" option is switched on
+  const rolloverOverspending = new Set<string>();
   budgetData.forEach(budget => {
     if (!budgetMap.has(budget.categoryId)) {
       budgetMap.set(budget.categoryId, new Map());
     }
     const categoryBudgets = budgetMap.get(budget.categoryId)!;
     categoryBudgets.set(budget.month, budget.budgetedAmount);
+    if (budget.carryover) {
+      rolloverOverspending.add(`${budget.categoryId}:${budget.month}`);
+    }
   });
 
   // Calculate actual spending per category per month
@@ -164,6 +178,20 @@ function calculateBudgetComparison(
     categorySpending.set(monthName, currentAmount + integerToAmount(Math.abs(t.amount)));
   });
 
+  // Refunds and other inflows into a spending category reduce what was spent in it,
+  // matching how Actual reports a category's spending. Income categories are left alone.
+  const incomeCategoryIds = new Set(categories.filter(c => c.is_income).map(c => c.id));
+  incomeTransactions.forEach(t => {
+    if (!t.category || incomeCategoryIds.has(t.category)) return;
+    const monthName = MONTHS[parseISO(t.date).getMonth()];
+    if (!actualSpendingMap.has(t.category)) {
+      actualSpendingMap.set(t.category, new Map());
+    }
+    const categorySpending = actualSpendingMap.get(t.category)!;
+    const currentAmount = categorySpending.get(monthName) || 0;
+    categorySpending.set(monthName, currentAmount - integerToAmount(Math.abs(t.amount)));
+  });
+
   // Get all unique category IDs from both budget and actual spending
   const allCategoryIds = new Set<string>();
   budgetMap.forEach((_, categoryId) => allCategoryIds.add(categoryId));
@@ -214,8 +242,10 @@ function calculateBudgetComparison(
         const variance = actualAmount - effectiveBudget; // Variance against effective budget
         const variancePercentage = effectiveBudget !== 0 ? (variance / effectiveBudget) * 100 : 0;
 
-        // Update carry forward for next month (only positive remaining amounts carry forward)
-        carryForwardFromPrevious = remaining > 0 ? remaining : 0;
+        // Leftover money always carries into next month. Overspending only carries over
+        // when the category has "rollover overspending" switched on for this month.
+        const rollsOverNegative = rolloverOverspending.has(`${categoryId}:${monthName}`);
+        carryForwardFromPrevious = remaining > 0 || rollsOverNegative ? remaining : 0;
 
         return {
           month: monthName,
@@ -231,11 +261,11 @@ function calculateBudgetComparison(
 
       const totalBudgeted = monthlyBudgets.reduce((sum, m) => sum + m.budgetedAmount, 0);
       const totalActual = monthlyBudgets.reduce((sum, m) => sum + m.actualAmount, 0);
-      // Total variance should use effective budgets (which include carry forward)
-      const totalEffectiveBudget = monthlyBudgets.reduce((sum, m) => sum + m.effectiveBudget, 0);
-      const totalVariance = totalActual - totalEffectiveBudget;
+      // Compare the year's spending with the year's budget. Carry forward only moves money
+      // between months, so adding up each month's effective budget would count it repeatedly.
+      const totalVariance = totalActual - totalBudgeted;
       const totalVariancePercentage =
-        totalEffectiveBudget !== 0 ? (totalVariance / totalEffectiveBudget) * 100 : 0;
+        totalBudgeted !== 0 ? (totalVariance / totalBudgeted) * 100 : 0;
 
       return {
         categoryId,
@@ -272,17 +302,12 @@ function calculateBudgetComparison(
     };
   });
 
-  // Calculate overall totals (using effective budgets which include carry forward)
+  // Calculate overall totals for the year
   const overallBudgeted = categoryBudgets.reduce((sum, cat) => sum + cat.totalBudgeted, 0);
   const overallActual = categoryBudgets.reduce((sum, cat) => sum + cat.totalActual, 0);
-  // Calculate total effective budget across all categories
-  const overallEffectiveBudget = categoryBudgets.reduce(
-    (sum, cat) => sum + cat.monthlyBudgets.reduce((monthSum, m) => monthSum + m.effectiveBudget, 0),
-    0,
-  );
-  const overallVariance = overallActual - overallEffectiveBudget;
+  const overallVariance = overallActual - overallBudgeted;
   const overallVariancePercentage =
-    overallEffectiveBudget !== 0 ? (overallVariance / overallEffectiveBudget) * 100 : 0;
+    overallBudgeted !== 0 ? (overallVariance / overallBudgeted) * 100 : 0;
 
   return {
     categoryBudgets,
@@ -298,7 +323,13 @@ function calculateBudgetComparison(
 
 export function transformToWrappedData(
   transactions: Transaction[],
-  categories: Array<{ id: string; name: string; tombstone?: boolean; group?: string }> = [],
+  categories: Array<{
+    id: string;
+    name: string;
+    tombstone?: boolean;
+    group?: string;
+    is_income?: boolean;
+  }> = [],
   payees: Array<{ id: string; name: string; tombstone?: boolean; transfer_acct?: string }> = [],
   accounts: Account[] = [],
   year: number = DEFAULT_YEAR,
@@ -306,7 +337,7 @@ export function transformToWrappedData(
   includeOnBudgetTransfers: boolean = true, // Default to true (on by default)
   includeAllTransfers: boolean = false,
   currencySymbol: string = '$',
-  budgetData?: Array<{ categoryId: string; month: string; budgetedAmount: number }>,
+  budgetData?: BudgetAmount[],
   groupSortOrders: Map<string, number> = new Map(),
   groupTombstones: Map<string, boolean> = new Map(),
   includeIncomeInCategories: boolean = true, // Default to true (new net calculation mode)
@@ -314,6 +345,12 @@ export function transformToWrappedData(
   try {
     const yearStart = startOfYear(new Date(year, 0, 1));
     const yearEnd = endOfYear(new Date(year, 0, 1));
+
+    // Averages, streaks and projections only cover days that have happened. While the year
+    // is still in progress the period stops at today instead of assuming a full year.
+    const today = endOfDay(new Date());
+    const periodEnd = today >= yearEnd ? yearEnd : today < yearStart ? endOfDay(yearStart) : today;
+    const yearIsComplete = periodEnd >= yearEnd;
 
     // Create map of account ID to offbudget status
     const accountOffbudgetMap = new Map<string, boolean>();
@@ -512,50 +549,46 @@ export function transformToWrappedData(
 
     const categoryMap = new Map<string, { name: string; amount: number }>();
 
+    // Work out which category a transaction is reported under. Uncategorised transfers are
+    // grouped by destination account, other uncategorised transactions by on/off budget.
+    const resolveCategory = (t: Transaction): { categoryId: string; categoryName: string } => {
+      if (!t.category || t.category === '') {
+        const destinationAccountId = t.payee ? payeeIdToTransferAcct.get(t.payee) : undefined;
+        if (destinationAccountId) {
+          const destinationAccountName =
+            accountIdToName.get(destinationAccountId) || destinationAccountId;
+          return {
+            categoryId: `transfer:${destinationAccountId}`,
+            categoryName: `Transfer: ${destinationAccountName}`,
+          };
+        }
+        if (accountOffbudgetMap.get(t.account)) {
+          return { categoryId: 'off-budget', categoryName: 'Off Budget' };
+        }
+        return { categoryId: 'uncategorized', categoryName: 'Uncategorized' };
+      }
+
+      const categoryId = t.category;
+      // Get category name from mapping, or use category_name from transaction, or fallback
+      const baseCategoryName =
+        categoryIdToName.get(categoryId) || t.category_name || categoryId || 'Uncategorized';
+      // Check if category is deleted (from mapping or transaction)
+      const isDeleted = categoryIdToTombstone.get(categoryId) || t.category_tombstone || false;
+      return {
+        categoryId,
+        categoryName: isDeleted ? `deleted: ${baseCategoryName}` : baseCategoryName,
+      };
+    };
+
+    // Monthly totals per category, used for the trend and growth charts
+    const categoryMonthlyAmounts = new Map<string, number[]>();
+
     // Helper function to process a transaction and update category map
     const processTransactionForCategory = (
       t: Transaction,
       isExpense: boolean, // true for expense (negative), false for income (positive)
     ) => {
-      // Check if account is off-budget
-      const isOffBudget = accountOffbudgetMap.get(t.account) || false;
-
-      // If transaction has no category and account is off-budget, use "off budget"
-      // Otherwise, use "uncategorized" for transactions without category
-      // If it's a transfer, show "Transfer: {accountName}"
-      let categoryId: string;
-      let categoryName: string;
-
-      if (!t.category || t.category === '') {
-        // Check if this is a transfer
-        const isTransfer = t.payee && payeeIdToTransferAcct.has(t.payee);
-        if (isTransfer && t.payee) {
-          const destinationAccountId = payeeIdToTransferAcct.get(t.payee);
-          if (destinationAccountId) {
-            const destinationAccountName =
-              accountIdToName.get(destinationAccountId) || destinationAccountId;
-            categoryId = `transfer:${destinationAccountId}`;
-            categoryName = `Transfer: ${destinationAccountName}`;
-          } else {
-            categoryId = 'uncategorized';
-            categoryName = 'Uncategorized';
-          }
-        } else if (isOffBudget) {
-          categoryId = 'off-budget';
-          categoryName = 'Off Budget';
-        } else {
-          categoryId = 'uncategorized';
-          categoryName = 'Uncategorized';
-        }
-      } else {
-        categoryId = t.category;
-        // Get category name from mapping, or use category_name from transaction, or fallback
-        const baseCategoryName =
-          categoryIdToName.get(categoryId) || t.category_name || categoryId || 'Uncategorized';
-        // Check if category is deleted (from mapping or transaction)
-        const isDeleted = categoryIdToTombstone.get(categoryId) || t.category_tombstone || false;
-        categoryName = isDeleted ? `deleted: ${baseCategoryName}` : baseCategoryName;
-      }
+      const { categoryId, categoryName } = resolveCategory(t);
 
       const amount = integerToAmount(Math.abs(t.amount));
 
@@ -566,6 +599,10 @@ export function transformToWrappedData(
         // For income (positive amounts): subtract from category total (when includeIncomeInCategories is true)
         amount: existing.amount + (isExpense ? amount : -amount),
       });
+
+      const monthly = categoryMonthlyAmounts.get(categoryId) || new Array<number>(12).fill(0);
+      monthly[parseISO(t.date).getMonth()] += isExpense ? amount : -amount;
+      categoryMonthlyAmounts.set(categoryId, monthly);
     };
 
     // Process expense transactions (always included)
@@ -591,53 +628,16 @@ export function transformToWrappedData(
       .slice(0, 10)
       .map(cat => ({
         ...cat,
-        percentage: (cat.amount / totalExpenses) * 100,
+        percentage: totalExpenses > 0 ? (cat.amount / totalExpenses) * 100 : 0,
       }));
 
     // Category trends
     const categoryTrends: CategoryTrend[] = topCategories.slice(0, 10).map(cat => {
-      const monthlyAmounts = MONTHS.map((monthName, monthIndex) => {
-        // Process expense transactions for this category and month
-        const monthExpenseTransactions = expenseTransactions.filter(t => {
-          const date = parseISO(t.date);
-          const isOffBudget = accountOffbudgetMap.get(t.account) || false;
-          let transactionCategoryId: string;
-          if (!t.category || t.category === '') {
-            transactionCategoryId = isOffBudget ? 'off-budget' : 'uncategorized';
-          } else {
-            transactionCategoryId = t.category;
-          }
-          return date.getMonth() === monthIndex && transactionCategoryId === cat.categoryId;
-        });
-
-        let amount = monthExpenseTransactions.reduce((sum, t) => {
-          return sum + integerToAmount(Math.abs(t.amount));
-        }, 0);
-
-        // Process income transactions for this category and month (only when includeIncomeInCategories is true)
-        if (includeIncomeInCategories) {
-          const monthIncomeTransactions = incomeTransactions.filter(t => {
-            const date = parseISO(t.date);
-            const isOffBudget = accountOffbudgetMap.get(t.account) || false;
-            let transactionCategoryId: string;
-            if (!t.category || t.category === '') {
-              transactionCategoryId = isOffBudget ? 'off-budget' : 'uncategorized';
-            } else {
-              transactionCategoryId = t.category;
-            }
-            return date.getMonth() === monthIndex && transactionCategoryId === cat.categoryId;
-          });
-
-          const incomeAmount = monthIncomeTransactions.reduce((sum, t) => {
-            return sum + integerToAmount(Math.abs(t.amount));
-          }, 0);
-
-          // Subtract income from expense total to get net spending
-          amount = amount - incomeAmount;
-        }
-
-        return { month: monthName, amount };
-      });
+      const amounts = categoryMonthlyAmounts.get(cat.categoryId);
+      const monthlyAmounts = MONTHS.map((monthName, monthIndex) => ({
+        month: monthName,
+        amount: amounts ? amounts[monthIndex] : 0,
+      }));
 
       return {
         categoryId: cat.categoryId,
@@ -831,13 +831,16 @@ export function transformToWrappedData(
     });
 
     // Spending Velocity
-    const totalDays = differenceInDays(yearEnd, yearStart) + 1;
+    const totalDays = differenceInDays(periodEnd, yearStart) + 1;
     const dailyAverage = totalDays > 0 ? totalExpenses / totalDays : 0;
 
-    // Calculate weekly data for velocity
-    const weeks = eachWeekOfInterval({ start: yearStart, end: yearEnd }, { weekStartsOn: 0 });
-    const weeklyData = weeks.map(weekStart => {
-      const weekEnd = endOfWeek(weekStart, { weekStartsOn: 0 });
+    // Calculate weekly data for velocity. Weeks run Sunday to Saturday and are clipped to the
+    // period, so a short first or last week is averaged over the days it actually contains.
+    const weeks = eachWeekOfInterval({ start: yearStart, end: periodEnd }, { weekStartsOn: 0 });
+    const weeklyData = weeks.map((calendarWeekStart, weekIndex) => {
+      const calendarWeekEnd = endOfWeek(calendarWeekStart, { weekStartsOn: 0 });
+      const weekStart = calendarWeekStart < yearStart ? yearStart : calendarWeekStart;
+      const weekEnd = calendarWeekEnd > periodEnd ? periodEnd : calendarWeekEnd;
       const weekTransactions = expenseTransactions.filter(t => {
         const date = parseISO(t.date);
         return date >= weekStart && date <= weekEnd;
@@ -847,9 +850,8 @@ export function transformToWrappedData(
         0,
       );
       const weekDays = differenceInDays(weekEnd, weekStart) + 1;
-      const weekNumber = Math.floor(differenceInDays(weekStart, yearStart) / 7) + 1;
       return {
-        week: `Week ${weekNumber}`,
+        week: `Week ${weekIndex + 1}`,
         totalSpending: weekSpending,
         averagePerDay: weekDays > 0 ? weekSpending / weekDays : 0,
       };
@@ -881,6 +883,7 @@ export function transformToWrappedData(
 
     // Day of Week Analysis
     const dayOfWeekMap = new Map<number, { totalSpending: number; transactionCount: number }>();
+    const dayOfWeekExpenseCount = new Map<number, number>();
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     // Process expense transactions (always included)
@@ -893,6 +896,7 @@ export function transformToWrappedData(
         totalSpending: existing.totalSpending + amount,
         transactionCount: existing.transactionCount + 1,
       });
+      dayOfWeekExpenseCount.set(dayOfWeek, (dayOfWeekExpenseCount.get(dayOfWeek) || 0) + 1);
     });
 
     // Process income transactions
@@ -921,13 +925,21 @@ export function transformToWrappedData(
 
     const dayOfWeekSpending: DayOfWeekSpending[] = dayNames.map((dayName, index) => {
       const data = dayOfWeekMap.get(index) || { totalSpending: 0, transactionCount: 0 };
+      const expenseCount = dayOfWeekExpenseCount.get(index) || 0;
       return {
         dayOfWeek: index,
         dayName,
         totalSpending: data.totalSpending,
         transactionCount: data.transactionCount,
-        averageTransactionSize:
-          data.transactionCount > 0 ? data.totalSpending / data.transactionCount : 0,
+        // In net mode the total and the count both cover every transaction. Otherwise the
+        // total is expenses only, so it is averaged over the expense transactions alone.
+        averageTransactionSize: includeIncomeInCategories
+          ? data.transactionCount > 0
+            ? data.totalSpending / data.transactionCount
+            : 0
+          : expenseCount > 0
+            ? data.totalSpending / expenseCount
+            : 0,
       };
     });
 
@@ -993,7 +1005,9 @@ export function transformToWrappedData(
     let currentSpendingStart = '';
     let currentNoSpendingStart = '';
 
-    allDays.forEach(day => {
+    // Days that have not happened yet are not a no-spending streak
+    const elapsedDays = allDays.filter(day => day <= periodEnd);
+    elapsedDays.forEach(day => {
       const dayStr = format(day, 'yyyy-MM-dd');
       const hasTransaction = daysWithTransactions.has(dayStr);
 
@@ -1034,7 +1048,7 @@ export function transformToWrappedData(
       longestSpendingStreak,
       longestNoSpendingStreak,
       totalSpendingDays: daysWithTransactions.size,
-      totalNoSpendingDays: totalDays - daysWithTransactions.size,
+      totalNoSpendingDays: Math.max(0, totalDays - daysWithTransactions.size),
     };
 
     // Transaction Size Distribution
@@ -1127,19 +1141,37 @@ export function transformToWrappedData(
     });
 
     // Category Growth/Decline
+    // Compare the first month that has any transactions with the last finished month that
+    // has any, so a year that starts late or is still in progress is not measured against
+    // empty months.
+    const monthHasActivity = MONTHS.map((_, monthIndex) =>
+      yearTransactions.some(t => parseISO(t.date).getMonth() === monthIndex),
+    );
+    const lastFinishedMonthIndex = yearIsComplete
+      ? 11
+      : periodEnd.getTime() === endOfMonth(periodEnd).getTime()
+        ? periodEnd.getMonth()
+        : periodEnd.getMonth() - 1;
+    const firstActiveMonthIndex = monthHasActivity.indexOf(true);
+    const lastActiveMonthIndex =
+      lastFinishedMonthIndex < 0 ? -1 : monthHasActivity.lastIndexOf(true, lastFinishedMonthIndex);
+    const hasGrowthWindow =
+      firstActiveMonthIndex !== -1 && lastActiveMonthIndex > firstActiveMonthIndex;
+
     const categoryGrowth: CategoryGrowth[] = topCategories.map(cat => {
-      const firstMonth =
-        cat.categoryId === 'uncategorized' || cat.categoryId === 'off-budget'
-          ? { month: 'January', amount: 0 }
-          : categoryTrends
-              .find(t => t.categoryId === cat.categoryId)
-              ?.monthlyData.find(m => m.month === 'January') || { month: 'January', amount: 0 };
-      const lastMonth =
-        cat.categoryId === 'uncategorized' || cat.categoryId === 'off-budget'
-          ? { month: 'December', amount: 0 }
-          : categoryTrends
-              .find(t => t.categoryId === cat.categoryId)
-              ?.monthlyData.find(m => m.month === 'December') || { month: 'December', amount: 0 };
+      const isSpecialCategory =
+        cat.categoryId === 'uncategorized' || cat.categoryId === 'off-budget';
+      const trendMonths = categoryTrends.find(t => t.categoryId === cat.categoryId)?.monthlyData;
+      const amountForMonth = (monthIndex: number) =>
+        isSpecialCategory || !hasGrowthWindow ? 0 : trendMonths?.[monthIndex]?.amount || 0;
+      const firstMonth = {
+        month: MONTHS[hasGrowthWindow ? firstActiveMonthIndex : 0],
+        amount: amountForMonth(firstActiveMonthIndex),
+      };
+      const lastMonth = {
+        month: MONTHS[hasGrowthWindow ? lastActiveMonthIndex : 11],
+        amount: amountForMonth(lastActiveMonthIndex),
+      };
 
       const monthlyChanges = MONTHS.map((monthName, monthIndex) => {
         const monthAmount =
@@ -1247,24 +1279,13 @@ export function transformToWrappedData(
     ];
     const daysPerMonth = DAYS_PER_MONTH;
     let cumulativeSavings = decemberCumulativeSavings; // Start from December
-    let monthsUntilZero: number | null = null;
+    const projectedIncome = dailyAverageIncome * daysPerMonth;
+    const projectedExpenses = dailyAverageExpenses * daysPerMonth;
+    const projectedNetSavings = projectedIncome - projectedExpenses;
 
-    const monthlyProjections = nextYearMonths.map((month, index) => {
-      const projectedIncome = dailyAverageIncome * daysPerMonth;
-      const projectedExpenses = dailyAverageExpenses * daysPerMonth;
-      const projectedNetSavings = projectedIncome - projectedExpenses;
-
-      // For next January, keep the same value as December (no change yet)
-      // For subsequent months, add the projected net savings
-      if (index > 0) {
-        cumulativeSavings += projectedNetSavings;
-      }
-      // For index 0 (January), cumulativeSavings stays at decemberCumulativeSavings
-
-      // Find when savings reach zero (only set once)
-      if (monthsUntilZero === null && cumulativeSavings <= 0 && index > 0) {
-        monthsUntilZero = index + 1;
-      }
+    // Every month of next year, January included, adds one month of projected savings
+    const monthlyProjections = nextYearMonths.map(month => {
+      cumulativeSavings += projectedNetSavings;
 
       return {
         month,
@@ -1274,6 +1295,11 @@ export function transformToWrappedData(
         cumulativeSavings,
       };
     });
+
+    // The projection starts from this year's net savings and moves at this year's pace, so
+    // the two always share a sign: savings either keep growing (null) or the year already
+    // ended overspent and there is nothing left to run down (0).
+    const monthsUntilZero: number | null = projectedNetSavings < 0 ? 0 : null;
 
     const projectedYearEndSavings = cumulativeSavings;
 
@@ -1298,6 +1324,7 @@ export function transformToWrappedData(
     // Calculate budget comparison if budget data is available
     const budgetComparison = calculateBudgetComparison(
       expenseTransactions,
+      incomeTransactions,
       transferTransactions,
       categories,
       budgetData || [],
@@ -1317,6 +1344,7 @@ export function transformToWrappedData(
 
     return {
       year,
+      daysElapsed: totalDays,
       totalIncome,
       totalExpenses,
       netSavings,

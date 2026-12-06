@@ -1,6 +1,20 @@
 import { motion } from 'framer-motion';
 import { useState, useMemo } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip, TooltipProps } from 'recharts';
+import {
+  PieChart,
+  Pie,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  ReferenceLine,
+  Cell,
+  ResponsiveContainer,
+  Legend,
+  Tooltip,
+  TooltipProps,
+} from 'recharts';
 
 import type { WrappedData } from '../../types';
 import { PageContainer } from '../PageContainer';
@@ -31,7 +45,7 @@ const CustomTooltip = ({
     name?: string;
     value?: number;
     color?: string;
-    payload?: { transactionCount?: number; percentage?: number };
+    payload?: { name?: string; transactionCount?: number; percentage?: number };
   }>;
   currencySymbol?: string;
 }) => {
@@ -54,12 +68,14 @@ const CustomTooltip = ({
       }}
     >
       <p style={{ margin: '0 0 8px 0', color: '#ffffff', fontWeight: 'bold' }}>
-        {data.name || 'Account'}
+        {data.payload?.name || data.name || 'Account'}
       </p>
       <p style={{ margin: '4px 0', color: data.color || '#ffffff' }}>
-        <span style={{ marginRight: '8px' }}>Spending:</span>
+        <span style={{ marginRight: '8px' }}>
+          {(data.value ?? 0) < 0 ? 'Net income:' : 'Spending:'}
+        </span>
         {currencySymbol || '$'}
-        {Math.round(data.value ?? 0).toLocaleString('en-US')}
+        {Math.round(Math.abs(data.value ?? 0)).toLocaleString('en-US')}
       </p>
       {transactionCount !== undefined && (
         <p style={{ margin: '4px 0', color: 'rgba(255, 255, 255, 0.8)' }}>
@@ -102,6 +118,69 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
     });
   };
 
+  // With net totals on, an account that received more than it spent has a negative total.
+  // A pie cannot draw negative slices (and draws nothing at all when the total is not
+  // positive), so those cases are shown as bars around a zero line instead.
+  const hasNegativeValues = chartData.some(account => account.value < 0);
+
+  const colorFor = (accountId: string) =>
+    ACCOUNT_COLORS[fullChartData.findIndex(a => a.accountId === accountId) % ACCOUNT_COLORS.length];
+
+  const renderLegend = () => (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: '8px',
+      }}
+    >
+      {fullChartData.map((account, index) => {
+        const isHidden = hiddenAccounts.has(account.accountId);
+        const color = ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
+        return (
+          <button
+            key={`legend-${account.accountId}`}
+            type="button"
+            onClick={() => handleAccountClick(account.accountId)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+              opacity: isHidden ? 0.3 : 1,
+              padding: '2px 4px',
+              borderRadius: '4px',
+              transition: 'opacity 0.2s',
+              border: 'none',
+              background: 'transparent',
+              font: 'inherit',
+              color: 'inherit',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+            }}
+          >
+            <div
+              style={{
+                width: '12px',
+                height: '12px',
+                backgroundColor: color,
+                marginRight: '3px',
+                opacity: isHidden ? 0.3 : 1,
+              }}
+            />
+            <span style={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.9rem' }}>
+              {account.name}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <PageContainer id="account-breakdown-page">
       <motion.div
@@ -129,94 +208,73 @@ export function AccountBreakdownPage({ data }: AccountBreakdownPageProps) {
 
         <div className={styles.chartContainer} style={{ overflow: 'hidden' }}>
           <ResponsiveContainer width="100%" height={450}>
-            <PieChart
-              key={Array.from(hiddenAccounts).sort().join(',')}
-              margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
-            >
-              <Pie
+            {hasNegativeValues ? (
+              <BarChart
+                key={Array.from(hiddenAccounts).sort().join(',')}
                 data={chartData}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={false}
-                outerRadius={120}
-                fill="#8884d8"
-                dataKey="value"
-                animationBegin={0}
-                animationDuration={1000}
+                layout="vertical"
+                margin={{ top: 20, right: 30, bottom: 20, left: 20 }}
               >
-                {chartData.map(entry => {
-                  // Find the original index in fullChartData to maintain color consistency
-                  const originalIndex = fullChartData.findIndex(
-                    a => a.accountId === entry.accountId,
-                  );
-                  return (
-                    <Cell
-                      key={`cell-${entry.accountId}`}
-                      fill={ACCOUNT_COLORS[originalIndex % ACCOUNT_COLORS.length]}
-                    />
-                  );
-                })}
-              </Pie>
-              <Tooltip content={<CustomTooltip currencySymbol={data.currencySymbol} />} />
-              <Legend
-                wrapperStyle={{ paddingTop: '10px' }}
-                content={() => (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      justifyContent: 'center',
-                      gap: '8px',
-                    }}
-                  >
-                    {fullChartData.map((account, index) => {
-                      const isHidden = hiddenAccounts.has(account.accountId);
-                      const color = ACCOUNT_COLORS[index % ACCOUNT_COLORS.length];
-                      return (
-                        <button
-                          key={`legend-${account.accountId}`}
-                          type="button"
-                          onClick={() => handleAccountClick(account.accountId)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            cursor: 'pointer',
-                            opacity: isHidden ? 0.3 : 1,
-                            padding: '2px 4px',
-                            borderRadius: '4px',
-                            transition: 'opacity 0.2s',
-                            border: 'none',
-                            background: 'transparent',
-                            font: 'inherit',
-                            color: 'inherit',
-                          }}
-                          onMouseEnter={e => {
-                            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
-                          }}
-                          onMouseLeave={e => {
-                            e.currentTarget.style.backgroundColor = 'transparent';
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: '12px',
-                              height: '12px',
-                              backgroundColor: color,
-                              marginRight: '3px',
-                              opacity: isHidden ? 0.3 : 1,
-                            }}
-                          />
-                          <span style={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.9rem' }}>
-                            {account.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              />
-            </PieChart>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
+                <XAxis
+                  type="number"
+                  stroke="rgba(255, 255, 255, 0.8)"
+                  tickFormatter={value =>
+                    `${value < 0 ? '-' : ''}${data.currencySymbol}${Math.abs(Math.round(value)).toLocaleString('en-US')}`
+                  }
+                />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  stroke="rgba(255, 255, 255, 0.8)"
+                  width={110}
+                />
+                <ReferenceLine x={0} stroke="rgba(255, 255, 255, 0.5)" />
+                <Tooltip
+                  content={<CustomTooltip currencySymbol={data.currencySymbol} />}
+                  cursor={{ fill: 'rgba(255, 255, 255, 0.1)' }}
+                />
+                <Legend wrapperStyle={{ paddingTop: '10px' }} content={renderLegend} />
+                <Bar dataKey="value" animationDuration={1000}>
+                  {chartData.map(entry => (
+                    <Cell key={`cell-${entry.accountId}`} fill={colorFor(entry.accountId)} />
+                  ))}
+                </Bar>
+              </BarChart>
+            ) : (
+              <PieChart
+                key={Array.from(hiddenAccounts).sort().join(',')}
+                margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+              >
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={false}
+                  outerRadius={120}
+                  fill="#8884d8"
+                  dataKey="value"
+                  animationBegin={0}
+                  animationDuration={1000}
+                >
+                  {chartData.map(entry => {
+                    // Find the original index in fullChartData to maintain color consistency
+                    const originalIndex = fullChartData.findIndex(
+                      a => a.accountId === entry.accountId,
+                    );
+                    return (
+                      <Cell
+                        key={`cell-${entry.accountId}`}
+                        fill={ACCOUNT_COLORS[originalIndex % ACCOUNT_COLORS.length]}
+                      />
+                    );
+                  })}
+                </Pie>
+                <Tooltip content={<CustomTooltip currencySymbol={data.currencySymbol} />} />
+                <Legend wrapperStyle={{ paddingTop: '10px' }} content={renderLegend} />
+              </PieChart>
+            )}
           </ResponsiveContainer>
         </div>
 
