@@ -27,7 +27,7 @@ export interface Category {
 export interface Account {
   id: string;
   name: string;
-  type: string;
+  type?: string;
   offbudget?: boolean;
 }
 

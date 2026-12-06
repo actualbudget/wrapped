@@ -1,11 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import {
-  DatabaseError,
-  FileValidationError,
-  isDatabaseError,
-  isFileValidationError,
-} from '../types/errors';
+import { isDatabaseError, isFileValidationError } from '../types/errors';
 import { MAX_FILE_SIZE } from '../utils/constants';
 import {
   initialize,
@@ -13,642 +8,565 @@ import {
   getCategories,
   getPayees,
   getAllTransactionsForYear,
+  getCategoryGroupSortOrders,
   getCategoryGroupTombstones,
-  getCategoryMappings,
   getAccountBalances,
   getAvailableYears,
   getBudgetCarryIn,
+  getBudgetedAmounts,
   getBudgetType,
+  getCurrencySymbol,
   shutdown,
   clearBudget,
   integerToAmount,
 } from './fileApi';
 
-// Mock sql.js
-const mockDatabase = {
-  prepare: vi.fn(),
-  close: vi.fn(),
-};
+/**
+ * These tests replace `@actual-app/api` with a fake, to check how its answers are turned
+ * into the app's own shapes. The real API is exercised against whole budgets in
+ * `e2e/budgets.spec.ts`, since it needs a browser.
+ */
 
-const mockStatement = {
-  bind: vi.fn(),
-  step: vi.fn(),
-  getAsObject: vi.fn(),
-  free: vi.fn(),
-};
+type Row = Record<string, unknown>;
 
-const mockInitSqlJs = vi.fn().mockResolvedValue({
-  Database: class {
-    prepare = mockDatabase.prepare;
-    close = mockDatabase.close;
-  },
-});
+interface FakeQuery {
+  table: string;
+  filters: Row[];
+  dead: boolean;
+  rawRefs: boolean;
+  splits?: string;
+}
 
-vi.mock('sql.js', () => ({
-  default: mockInitSqlJs,
+const fake = vi.hoisted(() => ({
+  /** Rows returned for a query, chosen by the test */
+  answer: (_query: unknown): unknown[] => [],
+  preferences: {} as Record<string, unknown>,
+  budgetMonths: [] as string[],
+  budgetMonth: (_month: string): unknown => ({ categoryGroups: [] }),
+  leftovers: [] as Array<{ id: string }>,
+  accounts: [] as unknown[],
+  init: vi.fn(),
+  send: vi.fn(),
+  importBudget: vi.fn(),
+  shutdown: vi.fn(),
 }));
 
-// Mock JSZip using vi.hoisted to avoid hoisting issues
-const { mockZipFile, mockZip } = vi.hoisted(() => {
-  const mockZipFile = {
-    async: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3, 4])),
+vi.mock('@actual-app/api', () => {
+  const q = (table: string) => {
+    const query = {
+      table,
+      filters: [] as unknown[],
+      dead: false,
+      rawRefs: false,
+      splits: undefined as string | undefined,
+      withDead: () => ((query.dead = true), query),
+      withoutValidatedRefs: () => ((query.rawRefs = true), query),
+      options: (options: { splits?: string }) => ((query.splits = options.splits), query),
+      filter: (filter: unknown) => (query.filters.push(filter), query),
+      select: () => query,
+      groupBy: () => query,
+    };
+    return query;
   };
-
-  const mockZip = {
-    file: vi.fn().mockReturnValue(mockZipFile),
+  return {
+    q,
+    init: fake.init,
+    shutdown: fake.shutdown,
+    importBudget: fake.importBudget,
+    getBudgets: async () => fake.leftovers,
+    getAccounts: async () => fake.accounts,
+    getPreferences: async () => fake.preferences,
+    getBudgetMonths: async () => fake.budgetMonths,
+    getBudgetMonth: async (month: string) => fake.budgetMonth(month),
+    aqlQuery: async (query: unknown) => ({ data: fake.answer(query) }),
   };
-
-  return { mockZipFile, mockZip };
 });
 
-vi.mock('jszip', () => ({
-  default: {
-    loadAsync: vi.fn().mockResolvedValue(mockZip),
-  },
-}));
-
-const createMockFile = (): File => {
-  const file = new File(['test content'], 'test.zip', { type: 'application/zip' });
-  // Mock arrayBuffer method
-  file.arrayBuffer = vi.fn().mockResolvedValue(new ArrayBuffer(8));
+const budgetFile = (): File => {
+  const file = new File(['budget'], 'budget.zip', { type: 'application/zip' });
+  file.arrayBuffer = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]).buffer);
   return file;
 };
 
+/** Answer queries by table name */
+const answerByTable = (tables: Record<string, Row[] | ((query: FakeQuery) => Row[])>) => {
+  fake.answer = query => {
+    const asked = query as FakeQuery;
+    const rows = tables[asked.table] ?? [];
+    return typeof rows === 'function' ? rows(asked) : rows;
+  };
+};
+
+const month = (categories: Row[], incomeCategories: Row[] = []) => ({
+  categoryGroups: [
+    { id: 'living', is_income: false, categories },
+    { id: 'income', is_income: true, categories: incomeCategories },
+  ],
+});
+
 describe('fileApi', () => {
   beforeEach(async () => {
+    await shutdown();
     vi.clearAllMocks();
-    mockStatement.step.mockReturnValue(false); // No rows by default
-    mockDatabase.prepare.mockReturnValue(mockStatement);
-    // Reset zip mocks to default state
-    mockZip.file.mockReturnValue(mockZipFile);
-    mockZipFile.async.mockResolvedValue(new Uint8Array([1, 2, 3, 4]));
-    // Clear database state
-    await shutdown();
-  });
-
-  afterEach(async () => {
-    await shutdown();
+    fake.answer = () => [];
+    fake.preferences = {};
+    fake.budgetMonths = [];
+    fake.budgetMonth = () => ({ categoryGroups: [] });
+    fake.leftovers = [];
+    fake.accounts = [];
+    fake.init.mockResolvedValue({ send: fake.send });
+    fake.send.mockResolvedValue('ok');
+    fake.importBudget.mockResolvedValue({ id: 'budget-1' });
+    fake.shutdown.mockResolvedValue(undefined);
   });
 
   describe('integerToAmount', () => {
-    it('converts cents to dollars', () => {
+    it('converts cents to currency units', () => {
       expect(integerToAmount(12345)).toBe(123.45);
-      expect(integerToAmount(100)).toBe(1.0);
+      expect(integerToAmount(-50)).toBe(-0.5);
       expect(integerToAmount(0)).toBe(0);
     });
   });
 
   describe('initialize', () => {
-    it('successfully initializes with valid zip file', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
+    it('hands the file to Actual as an Actual export', async () => {
+      await initialize(budgetFile());
 
-      await initialize(file);
-
-      expect(mockInitSqlJs).toHaveBeenCalled();
-      expect(mockZip.file).toHaveBeenCalledWith('db.sqlite');
-    });
-
-    it('throws FileValidationError for file exceeding max size', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: MAX_FILE_SIZE + 1, writable: false });
-
-      const promise = initialize(file);
-      await expect(promise).rejects.toThrow(FileValidationError);
-      await expect(promise).rejects.toThrow('exceeds maximum allowed size');
-    });
-
-    it('throws FileValidationError for empty file', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 0, writable: false });
-
-      const promise = initialize(file);
-      await expect(promise).rejects.toThrow(FileValidationError);
-      await expect(promise).rejects.toThrow('File is empty');
-    });
-
-    it('throws FileValidationError when db.sqlite is missing', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-      mockZip.file.mockReturnValueOnce(null);
-
-      const promise = initialize(file);
-      await expect(promise).rejects.toThrow(FileValidationError);
-      await expect(promise).rejects.toThrow('db.sqlite not found');
-    });
-
-    it('throws FileValidationError when db.sqlite is empty', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-      mockZipFile.async.mockResolvedValueOnce(new Uint8Array(0));
-
-      const promise = initialize(file);
-      await expect(promise).rejects.toThrow(FileValidationError);
-      await expect(promise).rejects.toThrow('db.sqlite file is empty');
-    });
-
-    it('closes existing database before initializing new one', async () => {
-      const file1 = createMockFile();
-      Object.defineProperty(file1, 'size', { value: 1000, writable: false });
-
-      const file2 = createMockFile();
-      Object.defineProperty(file2, 'size', { value: 1000, writable: false });
-
-      await initialize(file1);
-      expect(mockDatabase.close).not.toHaveBeenCalled();
-
-      await initialize(file2);
-      expect(mockDatabase.close).toHaveBeenCalled();
-    });
-
-    it('throws DatabaseError when Database constructor fails', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      // Mock Database constructor to throw - this tests error handling
-      // Note: sqlJs is cached at module level after first initialization.
-      // If sqlJs is already cached, this test will use the cached Database class.
-      // This is a limitation of testing module-level state, but the error handling
-      // code is still correct and will catch Database construction errors when they occur.
-      const ThrowingDatabase = class {
-        constructor() {
-          throw new Error('Database construction failed');
-        }
-      };
-
-      // Try to mock a new Database that throws
-      mockInitSqlJs.mockResolvedValueOnce({
-        Database: ThrowingDatabase,
+      expect(fake.init).toHaveBeenCalledTimes(1);
+      expect(fake.importBudget).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), {
+        type: 'actual',
+        filename: 'budget.zip',
       });
+    });
 
-      const promise = initialize(file);
-      // Since sqlJs might be cached, the promise may resolve or reject
-      // If it rejects, verify it's a DatabaseError
-      try {
-        await promise;
-        // If it resolves, sqlJs was cached and used the working Database
-        // This is acceptable - the test verifies the code path exists
-      } catch (error) {
-        // If it rejects, it should be wrapped in DatabaseError
-        expect(error).toBeInstanceOf(DatabaseError);
-        expect((error as Error).message).toContain('Failed to initialize');
-      }
+    it('rejects a file that is too large or empty before starting Actual', async () => {
+      const large = budgetFile();
+      Object.defineProperty(large, 'size', { value: MAX_FILE_SIZE + 1 });
+      await expect(initialize(large)).rejects.toSatisfy(isFileValidationError);
+
+      const empty = new File([], 'empty.zip');
+      await expect(initialize(empty)).rejects.toThrow('File is empty');
+      expect(fake.init).not.toHaveBeenCalled();
+    });
+
+    it('says so when the file is not an Actual export', async () => {
+      fake.importBudget.mockRejectedValue(new Error('Error importing budget: not-zip-file'));
+
+      const error = await initialize(budgetFile()).catch(e => e);
+      expect(isFileValidationError(error)).toBe(true);
+      expect(error.message).toContain('not an Actual Budget export');
+    });
+
+    it('says so when the budget comes from a newer Actual', async () => {
+      fake.importBudget.mockRejectedValue(
+        new Error('Error importing budget: out-of-sync-migrations'),
+      );
+
+      const error = await initialize(budgetFile()).catch(e => e);
+      expect(isDatabaseError(error)).toBe(true);
+      expect(error.message).toContain('newer version of Actual');
+    });
+
+    it('reports any other failure with its cause', async () => {
+      fake.importBudget.mockRejectedValue(new Error('disk full'));
+
+      await expect(initialize(budgetFile())).rejects.toThrow(
+        'Failed to open the budget: disk full',
+      );
+    });
+
+    it('removes budgets left in the browser by an earlier visit', async () => {
+      fake.leftovers = [{ id: 'old-1' }, { id: 'old-2' }];
+
+      await initialize(budgetFile());
+
+      expect(fake.send).toHaveBeenCalledWith('delete-budget', { id: 'old-1' });
+      expect(fake.send).toHaveBeenCalledWith('delete-budget', { id: 'old-2' });
+    });
+
+    it('removes the previous budget when another file is opened', async () => {
+      await initialize(budgetFile());
+      fake.importBudget.mockResolvedValue({ id: 'budget-2' });
+      await initialize(budgetFile());
+
+      expect(fake.init).toHaveBeenCalledTimes(1);
+      expect(fake.send).toHaveBeenCalledWith('delete-budget', { id: 'budget-1' });
     });
   });
 
-  describe('getAccounts', () => {
-    it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getAccounts()).rejects.toThrow(DatabaseError);
+  describe('before a budget is open', () => {
+    it('every query fails with a database error', async () => {
+      await expect(getAccounts()).rejects.toSatisfy(isDatabaseError);
+      await expect(getCategories()).rejects.toSatisfy(isDatabaseError);
+      await expect(getAllTransactionsForYear(2026)).rejects.toSatisfy(isDatabaseError);
+      await expect(getBudgetedAmounts(2026)).rejects.toSatisfy(isDatabaseError);
+    });
+
+    it('fails again once the budget has been cleared', async () => {
+      await initialize(budgetFile());
+      await clearBudget();
+
+      expect(fake.send).toHaveBeenCalledWith('delete-budget', { id: 'budget-1' });
       await expect(getAccounts()).rejects.toThrow('Database not loaded');
-    });
-
-    it('returns accounts from database', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      mockStatement.step
-        .mockReturnValueOnce(true)
-        .mockReturnValueOnce(true)
-        .mockReturnValueOnce(false);
-      mockStatement.getAsObject
-        .mockReturnValueOnce({ id: '1', name: 'Checking', type: 'checking', offbudget: 0 })
-        .mockReturnValueOnce({ id: '2', name: 'Savings', type: 'savings', offbudget: 0 });
-
-      const accounts = await getAccounts();
-
-      expect(accounts).toHaveLength(2);
-      expect(accounts[0]).toEqual({
-        id: '1',
-        name: 'Checking',
-        type: 'checking',
-        offbudget: false,
-      });
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT id, name, type, offbudget FROM accounts WHERE tombstone = 0',
-      );
-    });
-
-    it('throws DatabaseError on query failure', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-      mockDatabase.prepare.mockImplementation(() => {
-        throw new Error('SQL error');
-      });
-
-      await expect(getAccounts()).rejects.toThrow(DatabaseError);
-    });
-  });
-
-  describe('getCategories', () => {
-    it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getCategories()).rejects.toThrow(DatabaseError);
-    });
-
-    it('returns categories with group names', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      // Mock categories query
-      let callCount = 0;
-      mockStatement.step.mockImplementation(() => {
-        callCount++;
-        if (callCount <= 2) return true;
-        if (callCount <= 4) return true; // groups query
-        return false;
-      });
-      mockStatement.getAsObject
-        .mockReturnValueOnce({
-          id: '1',
-          name: 'Groceries',
-          is_income: 0,
-          cat_group: '1',
-          tombstone: 0,
-        })
-        .mockReturnValueOnce({ id: '2', name: 'Rent', is_income: 0, cat_group: null, tombstone: 0 })
-        .mockReturnValueOnce({ id: '1', name: 'Food' }) // group
-        .mockReturnValueOnce({ id: '2', name: 'Housing' }); // group
-
-      const categories = await getCategories();
-
-      expect(categories.length).toBeGreaterThan(0);
-      expect(mockDatabase.prepare).toHaveBeenCalled();
-    });
-
-    it('returns categories with deleted groups', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      // Mock categories query - need separate prepare calls for categories and groups
-      let stepCallCount = 0;
-      mockDatabase.prepare.mockImplementation((query: string) => {
-        if (query.includes('FROM categories')) {
-          // Categories query
-          stepCallCount = 0;
-          mockStatement.step.mockImplementation(() => {
-            stepCallCount++;
-            return stepCallCount <= 1;
-          });
-          mockStatement.getAsObject.mockReturnValueOnce({
-            id: '1',
-            name: 'Groceries',
-            is_income: 0,
-            cat_group: '1',
-            tombstone: 0,
-          });
-        } else if (query.includes('FROM category_groups')) {
-          // Groups query - return all groups including deleted
-          stepCallCount = 0;
-          mockStatement.step.mockImplementation(() => {
-            stepCallCount++;
-            return stepCallCount <= 1;
-          });
-          mockStatement.getAsObject.mockReturnValueOnce({
-            id: '1',
-            name: 'Deleted Group',
-          });
-        }
-        return mockStatement;
-      });
-
-      const categories = await getCategories();
-
-      expect(categories.length).toBeGreaterThan(0);
-      // Category should still have group name even if group is deleted
-      expect(categories[0].group).toBe('Deleted Group');
-    });
-  });
-
-  describe('getCategoryGroupTombstones', () => {
-    it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getCategoryGroupTombstones()).rejects.toThrow(DatabaseError);
-    });
-
-    it('returns map of group names to tombstone status', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      mockStatement.step
-        .mockReturnValueOnce(true)
-        .mockReturnValueOnce(true)
-        .mockReturnValueOnce(false);
-      mockStatement.getAsObject
-        .mockReturnValueOnce({ id: '1', name: 'Food', tombstone: 0 })
-        .mockReturnValueOnce({ id: '2', name: 'Deleted Group', tombstone: 1 });
-
-      const groupTombstones = await getCategoryGroupTombstones();
-
-      expect(groupTombstones.size).toBe(2);
-      expect(groupTombstones.get('Food')).toBe(false);
-      expect(groupTombstones.get('Deleted Group')).toBe(true);
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT id, name, tombstone FROM category_groups',
-      );
-    });
-
-    it('returns empty map when category_groups table does not exist', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-      mockDatabase.prepare.mockImplementation(() => {
-        throw new Error('no such table: category_groups');
-      });
-
-      const groupTombstones = await getCategoryGroupTombstones();
-
-      expect(groupTombstones.size).toBe(0);
-    });
-  });
-
-  describe('getCategoryMappings', () => {
-    it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getCategoryMappings()).rejects.toThrow(DatabaseError);
-    });
-
-    it('returns map of old category IDs to merged category IDs', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      mockStatement.step
-        .mockReturnValueOnce(true)
-        .mockReturnValueOnce(true)
-        .mockReturnValueOnce(false);
-      mockStatement.getAsObject
-        .mockReturnValueOnce({ id: 'cat1', transferId: 'cat2' }) // Merged: cat1 -> cat2
-        .mockReturnValueOnce({ id: 'cat3', transferId: 'cat3' }); // Self-reference (not merged)
-
-      const categoryMappings = await getCategoryMappings();
-
-      expect(categoryMappings.size).toBe(1);
-      expect(categoryMappings.get('cat1')).toBe('cat2');
-      expect(categoryMappings.has('cat3')).toBe(false); // Self-references excluded
-      expect(mockDatabase.prepare).toHaveBeenCalledWith(
-        'SELECT id, transferId FROM category_mapping',
-      );
-    });
-
-    it('returns empty map when category_mapping table does not exist', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-      mockDatabase.prepare.mockImplementation(() => {
-        throw new Error('no such table: category_mapping');
-      });
-
-      const categoryMappings = await getCategoryMappings();
-
-      expect(categoryMappings.size).toBe(0);
-    });
-  });
-
-  describe('getPayees', () => {
-    it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getPayees()).rejects.toThrow(DatabaseError);
-    });
-
-    it('returns payees with tombstone and transfer_acct flags', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      mockStatement.step.mockReturnValueOnce(true).mockReturnValueOnce(false);
-      mockStatement.getAsObject.mockReturnValueOnce({
-        id: '1',
-        name: 'Store A',
-        tombstone: 0,
-        transfer_acct: null,
-      });
-
-      const payees = await getPayees();
-
-      expect(payees).toHaveLength(1);
-      expect(payees[0]).toEqual({
-        id: '1',
-        name: 'Store A',
-        tombstone: false,
-        transfer_acct: undefined,
-      });
-    });
-  });
-
-  describe('getAllTransactionsForYear', () => {
-    it('throws DatabaseError when database is not initialized', async () => {
-      await expect(getAllTransactionsForYear(2026)).rejects.toThrow(DatabaseError);
-    });
-
-    it('returns transactions for all accounts', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-
-      // Mock accounts
-      let accountCallCount = 0;
-      let transactionCallCount = 0;
-      mockStatement.step.mockImplementation(() => {
-        if (accountCallCount < 2) {
-          accountCallCount++;
-          return accountCallCount <= 2;
-        }
-        transactionCallCount++;
-        return transactionCallCount <= 1;
-      });
-      mockStatement.getAsObject
-        .mockReturnValueOnce({ id: '1', name: 'Checking', type: 'checking', offbudget: 0 })
-        .mockReturnValueOnce({ id: '2', name: 'Savings', type: 'savings', offbudget: 0 })
-        .mockReturnValueOnce({
-          id: 't1',
-          account: '1',
-          date: 20260115,
-          amount: -10000,
-          category: 'cat1',
-          notes: null,
-          description: null,
-          cleared: 1,
-          reconciled: 0,
-        });
-
-      const transactions = await getAllTransactionsForYear(2026);
-
-      expect(transactions.length).toBeGreaterThanOrEqual(0);
     });
   });
 
   describe('shutdown', () => {
-    it('closes database if it exists', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
+    it('removes the budget from the browser and stops Actual', async () => {
+      await initialize(budgetFile());
       await shutdown();
 
-      expect(mockDatabase.close).toHaveBeenCalled();
+      expect(fake.send).toHaveBeenCalledWith('delete-budget', { id: 'budget-1' });
+      expect(fake.shutdown).toHaveBeenCalledTimes(1);
     });
 
-    it('handles shutdown when no database is loaded', async () => {
-      await expect(shutdown()).resolves.not.toThrow();
-    });
-  });
-
-  describe('clearBudget', () => {
-    it('closes database if it exists', async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-
-      await initialize(file);
-      await clearBudget();
-
-      expect(mockDatabase.close).toHaveBeenCalled();
+    it('does nothing when Actual was never started', async () => {
+      await shutdown();
+      expect(fake.shutdown).not.toHaveBeenCalled();
     });
   });
 
-  describe('error type guards', () => {
-    it('correctly identifies DatabaseError', () => {
-      const error = new DatabaseError('Test error');
-      expect(isDatabaseError(error)).toBe(true);
-      expect(isFileValidationError(error)).toBe(false);
-    });
-
-    it('correctly identifies FileValidationError', () => {
-      const error = new FileValidationError('Test error');
-      expect(isFileValidationError(error)).toBe(true);
-      expect(isDatabaseError(error)).toBe(false);
-    });
-  });
-
-  describe('year, balance and budget queries', () => {
-    // Answer each query from the first matching SQL fragment
-    const answerQueries = (answers: Array<[string, Record<string, unknown>[]]>) => {
-      mockDatabase.prepare.mockImplementation((sql: string) => {
-        const rows = [...(answers.find(([fragment]) => sql.includes(fragment))?.[1] || [])];
-        return {
-          bind: vi.fn(),
-          step: () => rows.length > 0,
-          getAsObject: () => rows.shift(),
-          free: vi.fn(),
-        };
-      });
-    };
-
+  describe('with a budget open', () => {
     beforeEach(async () => {
-      const file = createMockFile();
-      Object.defineProperty(file, 'size', { value: 1000, writable: false });
-      await initialize(file);
+      await initialize(budgetFile());
     });
 
-    it('lists the years that have transactions', async () => {
-      answerQueries([['DISTINCT', [{ year: 2026 }, { year: 2025 }, { year: 0 }]]]);
+    it('getAccounts keeps the id, name and whether it is off-budget', async () => {
+      fake.accounts = [
+        { id: 'a1', name: 'Checking', offbudget: false, closed: false },
+        { id: 'a2', name: 'Pension', offbudget: true, closed: true },
+      ];
 
-      expect(await getAvailableYears()).toEqual([2026, 2025]);
+      expect(await getAccounts()).toEqual([
+        { id: 'a1', name: 'Checking', offbudget: false },
+        { id: 'a2', name: 'Pension', offbudget: true },
+      ]);
     });
 
-    it('reads the budget type, defaulting to envelope', async () => {
-      answerQueries([]);
-      expect(await getBudgetType()).toBe('envelope');
+    it('getCategories includes deleted categories and names their group', async () => {
+      let categoriesQuery: FakeQuery | undefined;
+      answerByTable({
+        category_groups: [
+          { id: 'g1', name: 'Living', sort_order: 1, tombstone: false },
+          { id: 'g2', name: 'Old', sort_order: 2, tombstone: true },
+        ],
+        categories: query => {
+          categoriesQuery = query;
+          return [
+            { id: 'c1', name: 'Food', is_income: false, group: 'g1', tombstone: false },
+            { id: 'c2', name: 'Pets', is_income: false, group: 'g2', tombstone: true },
+            { id: 'c3', name: 'Salary', is_income: true, group: null, tombstone: false },
+          ];
+        },
+      });
 
-      answerQueries([["id = 'budgetType'", [{ value: 'rollover' }]]]);
-      expect(await getBudgetType()).toBe('envelope');
-
-      answerQueries([["id = 'budgetType'", [{ value: 'report' }]]]);
-      expect(await getBudgetType()).toBe('tracking');
-
-      answerQueries([["id = 'budgetType'", [{ value: 'tracking' }]]]);
-      expect(await getBudgetType()).toBe('tracking');
+      expect(await getCategories()).toEqual([
+        { id: 'c1', name: 'Food', group: 'Living', is_income: false, tombstone: false },
+        { id: 'c2', name: 'Pets', group: 'Old', is_income: false, tombstone: true },
+        { id: 'c3', name: 'Salary', group: undefined, is_income: true, tombstone: false },
+      ]);
+      expect(categoriesQuery?.dead).toBe(true);
     });
 
-    it('converts account balances to currency units', async () => {
-      answerQueries([
-        [
-          'FROM accounts a',
-          [
+    it('reads group sort orders (live groups) and tombstones (all groups)', async () => {
+      answerByTable({
+        category_groups: [
+          { id: 'g1', name: 'Living', sort_order: 16384, tombstone: false },
+          { id: 'g2', name: 'Old', sort_order: 2, tombstone: true },
+        ],
+      });
+
+      expect(await getCategoryGroupSortOrders()).toEqual(new Map([['Living', 16384]]));
+      expect(await getCategoryGroupTombstones()).toEqual(
+        new Map([
+          ['Living', false],
+          ['Old', true],
+        ]),
+      );
+    });
+
+    it('getPayees includes deleted payees and transfer accounts', async () => {
+      answerByTable({
+        payees: [
+          { id: 'p1', name: 'Shop', tombstone: false, transfer_acct: null },
+          { id: 'p2', name: '', tombstone: true, transfer_acct: 'a2' },
+        ],
+      });
+
+      expect(await getPayees()).toEqual([
+        { id: 'p1', name: 'Shop', tombstone: false, transfer_acct: undefined },
+        { id: 'p2', name: '', tombstone: true, transfer_acct: 'a2' },
+      ]);
+    });
+
+    describe('getAllTransactionsForYear', () => {
+      it('asks for the year, with split parts and deleted categories kept', async () => {
+        let asked: FakeQuery | undefined;
+        answerByTable({
+          transactions: query => {
+            asked = query;
+            return [];
+          },
+        });
+
+        await getAllTransactionsForYear(2026);
+
+        expect(asked?.filters).toEqual([
+          { $and: [{ date: { $gte: '2026-01-01' } }, { date: { $lte: '2026-12-31' } }] },
+        ]);
+        expect(asked?.splits).toBe('all');
+        expect(asked?.rawRefs).toBe(true);
+      });
+
+      it('turns rows into transactions', async () => {
+        fake.accounts = [{ id: 'a1', name: 'Checking', offbudget: false }];
+        answerByTable({
+          transactions: [
             {
-              id: 'isa',
-              name: 'ISA',
-              offbudget: 1,
-              closed: 0,
-              opening: 1000000,
-              closing: 1300000,
-              added: 500000,
+              id: 't1',
+              account: 'a1',
+              date: '2026-03-04',
+              amount: -1250,
+              payee: 'p1',
+              'payee.name': 'Shop',
+              'payee.tombstone': false,
+              category: 'c1',
+              'category.name': 'Food',
+              'category.tombstone': true,
+              notes: 'weekly shop',
+              cleared: true,
+              reconciled: false,
+              parent_id: 't0',
+              schedule: 's1',
+            },
+            {
+              id: 't2',
+              account: 'a1',
+              date: '2026-03-05',
+              amount: 500,
+              payee: null,
+              'payee.name': null,
+              'payee.tombstone': null,
+              category: null,
+              'category.name': null,
+              'category.tombstone': null,
+              notes: null,
+              cleared: false,
+              reconciled: false,
+              parent_id: null,
+              schedule: null,
             },
           ],
-        ],
-      ]);
+        });
 
-      expect(await getAccountBalances(2026)).toEqual([
-        {
-          accountId: 'isa',
-          accountName: 'ISA',
-          offbudget: true,
-          closed: false,
-          opening: 10000,
-          closing: 13000,
-          addedBalance: 5000,
-        },
-      ]);
+        expect(await getAllTransactionsForYear(2026)).toEqual([
+          {
+            id: 't1',
+            account: 'a1',
+            date: '2026-03-04',
+            amount: -1250,
+            payee: 'p1',
+            payee_name: 'Shop',
+            payee_tombstone: false,
+            notes: 'weekly shop',
+            category: 'c1',
+            category_name: 'Food',
+            category_tombstone: true,
+            cleared: true,
+            reconciled: false,
+            parent_id: 't0',
+            schedule: 's1',
+          },
+          {
+            id: 't2',
+            account: 'a1',
+            date: '2026-03-05',
+            amount: 500,
+            payee: undefined,
+            payee_name: undefined,
+            payee_tombstone: false,
+            notes: undefined,
+            category: undefined,
+            category_name: undefined,
+            category_tombstone: false,
+            cleared: false,
+            reconciled: false,
+            parent_id: undefined,
+            schedule: undefined,
+          },
+        ]);
+      });
+
+      it('leaves out transactions of deleted accounts', async () => {
+        fake.accounts = [{ id: 'a1', name: 'Checking', offbudget: false }];
+        answerByTable({
+          transactions: [
+            { id: 't1', account: 'a1', date: '2026-01-01', amount: -100 },
+            { id: 't2', account: 'gone', date: '2026-01-02', amount: -200 },
+          ],
+        });
+
+        const transactions = await getAllTransactionsForYear(2026);
+        expect(transactions.map(t => t.id)).toEqual(['t1']);
+      });
     });
 
-    it('replays earlier months to find what each category carried into the year', async () => {
-      answerQueries([
-        [
-          'FROM zero_budgets',
-          [
-            // Saved 100 a month for three months, spent 50 in the last
-            { month: 202510, category: 'holiday', amount: 10000, carryover: 0 },
-            { month: 202511, category: 'holiday', amount: 10000, carryover: 0 },
-            { month: 202512, category: 'holiday', amount: 10000, carryover: 0 },
-            // Overspent without rollover: the debt is forgiven
-            { month: 202512, category: 'food', amount: 10000, carryover: 0 },
-            // Overspent with rollover: the debt carries
-            { month: 202512, category: 'car', amount: 10000, carryover: 1 },
-          ],
-        ],
-        [
-          'FROM transactions t',
-          [
-            { category: 'holiday', month: 202512, amount: -5000 },
-            { category: 'food', month: 202512, amount: -15000 },
-            { category: 'car', month: 202512, amount: -15000 },
-          ],
-        ],
-      ]);
+    it('getAvailableYears lists years newest first', async () => {
+      answerByTable({ transactions: [{ year: '2024' }, { year: '2026' }, { year: '2025' }] });
 
-      const carryIn = await getBudgetCarryIn(2026);
-
-      expect(carryIn.get('holiday')).toBe(250);
-      expect(carryIn.has('food')).toBe(false);
-      expect(carryIn.get('car')).toBe(-50);
+      expect(await getAvailableYears()).toEqual([2026, 2025, 2024]);
     });
 
-    it('carries nothing in a tracking budget without rollover', async () => {
-      answerQueries([
-        ["id = 'budgetType'", [{ value: 'tracking' }]],
-        [
-          'FROM reflect_budgets',
-          [
-            { month: 202512, category: 'holiday', amount: 10000, carryover: 0 },
-            { month: 202512, category: 'car', amount: 10000, carryover: 1 },
-          ],
-        ],
+    describe('getBudgetType', () => {
+      it.each([
+        ['report', 'tracking'],
+        ['tracking', 'tracking'],
+        ['rollover', 'envelope'],
+        ['envelope', 'envelope'],
+        [undefined, 'envelope'],
+      ])('reads %s as %s', async (value, expected) => {
+        fake.preferences = { budgetType: value };
+        expect(await getBudgetType()).toBe(expected);
+      });
+    });
+
+    describe('getCurrencySymbol', () => {
+      it("uses the budget's currency, or $ when none is set", async () => {
+        fake.preferences = { defaultCurrencyCode: 'GBP' };
+        expect(await getCurrencySymbol()).toBe('£');
+
+        fake.preferences = { defaultCurrencyCode: '' };
+        expect(await getCurrencySymbol()).toBe('$');
+      });
+    });
+
+    describe('getBudgetedAmounts', () => {
+      it("takes each month's budgets from Actual, leaving out income and empty budgets", async () => {
+        fake.budgetMonths = ['2026-01', '2026-02'];
+        fake.budgetMonth = asked =>
+          asked === '2026-01'
+            ? month(
+                [
+                  { id: 'food', budgeted: 30000, balance: 0, carryover: false },
+                  { id: 'fun', budgeted: 0, balance: 0, carryover: false },
+                  { id: 'car', budgeted: 0, balance: -500, carryover: true },
+                ],
+                [{ id: 'salary', is_income: true, budgeted: 500000 }],
+              )
+            : month([{ id: 'food', budgeted: 25050, balance: 0, carryover: false }]);
+
+        expect(await getBudgetedAmounts(2026)).toEqual([
+          { categoryId: 'food', month: 'January', budgetedAmount: 300, carryover: false },
+          // A zero budget still matters when it rolls over
+          { categoryId: 'car', month: 'January', budgetedAmount: 0, carryover: true },
+          { categoryId: 'food', month: 'February', budgetedAmount: 250.5, carryover: false },
+        ]);
+      });
+
+      it('is empty for a year the budget does not cover', async () => {
+        fake.budgetMonths = ['2026-01'];
+        const getBudgetMonth = vi.fn();
+        fake.budgetMonth = getBudgetMonth;
+
+        expect(await getBudgetedAmounts(2024)).toEqual([]);
+        expect(getBudgetMonth).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('getBudgetCarryIn', () => {
+      const december = month([
+        { id: 'food', budgeted: 0, balance: 4000, carryover: false },
+        { id: 'fun', budgeted: 0, balance: -5000, carryover: false },
+        { id: 'car', budgeted: 0, balance: -5000, carryover: true },
+        { id: 'trip', budgeted: 0, balance: 15000, carryover: true },
+        { id: 'spent', budgeted: 0, balance: 0, carryover: true },
       ]);
 
-      const carryIn = await getBudgetCarryIn(2026);
+      beforeEach(() => {
+        fake.budgetMonths = ['2025-12', '2026-01'];
+        fake.budgetMonth = asked => (asked === '2025-12' ? december : month([]));
+      });
 
-      expect(carryIn.has('holiday')).toBe(false);
-      expect(carryIn.get('car')).toBe(100);
+      it('envelope: keeps leftover money, and overspending only with rollover on', async () => {
+        fake.preferences = { budgetType: 'envelope' };
+
+        expect(await getBudgetCarryIn(2026)).toEqual(
+          new Map([
+            ['food', 40],
+            ['car', -50],
+            ['trip', 150],
+          ]),
+        );
+      });
+
+      it('tracking: carries a balance only with rollover on', async () => {
+        fake.preferences = { budgetType: 'tracking' };
+
+        expect(await getBudgetCarryIn(2026)).toEqual(
+          new Map([
+            ['car', -50],
+            ['trip', 150],
+          ]),
+        );
+      });
+
+      it('is empty when the budget did not exist the December before', async () => {
+        expect(await getBudgetCarryIn(2025)).toEqual(new Map());
+      });
+    });
+
+    describe('getAccountBalances', () => {
+      it('gives each account its balance at the start and end of the year', async () => {
+        answerByTable({
+          accounts: [
+            { id: 'a2', name: 'Loan', offbudget: true, closed: true, sort_order: 2 },
+            { id: 'a1', name: 'Checking', offbudget: false, closed: false, sort_order: 1 },
+          ],
+          transactions: query => {
+            const filter = JSON.stringify(query.filters[0]);
+            if (filter.includes('starting_balance_flag')) {
+              return [{ account: 'a2', total: -500000 }];
+            }
+            if (filter.includes('$lt"')) {
+              return [{ account: 'a1', total: 100000 }];
+            }
+            return [
+              { account: 'a1', total: 150050 },
+              { account: 'a2', total: -450000 },
+            ];
+          },
+        });
+
+        expect(await getAccountBalances(2026)).toEqual([
+          {
+            accountId: 'a1',
+            accountName: 'Checking',
+            offbudget: false,
+            closed: false,
+            opening: 1000,
+            closing: 1500.5,
+            addedBalance: 0,
+          },
+          {
+            accountId: 'a2',
+            accountName: 'Loan',
+            offbudget: true,
+            closed: true,
+            opening: 0,
+            closing: -4500,
+            addedBalance: -5000,
+          },
+        ]);
+      });
+
+      it('is empty when the balances cannot be read', async () => {
+        fake.answer = () => {
+          throw new Error('no such table');
+        };
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(await getAccountBalances(2026)).toEqual([]);
+      });
     });
   });
 });

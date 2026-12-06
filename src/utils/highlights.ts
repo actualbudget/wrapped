@@ -298,8 +298,11 @@ export function calculateHighlights(
 ): Highlights {
   const purchases = expenses.filter(e => !e.isTransfer);
 
+  // Between equal amounts (the same rent every month) the earliest is named, so the answer
+  // does not depend on the order the transactions arrive in
   const biggest = purchases.reduce<HighlightExpense | null>(
-    (max, e) => (!max || e.amount > max.amount ? e : max),
+    (max, e) =>
+      !max || e.amount > max.amount || (e.amount === max.amount && e.date < max.date) ? e : max,
     null,
   );
 

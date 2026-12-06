@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- Whole-budget tests (`src/services/budgets.integration.test.ts`): real Actual databases built by `buildBudgetFile` (`src/test-utils/budgetFixture.ts`) for envelope, tracking, untyped, merged-category and first-year budgets, run through the same steps as the app with the expected figures worked out by hand
+- Whole-budget tests for envelope, tracking, untyped, merged-category, deleted-category and first-year budgets, run through the same steps as the app with the expected figures worked out by hand (now `e2e/budgets.spec.ts`, see Changed)
 - The intro page teases the spending personality without giving it away, and the personality page says what last year's was (`previousPersonality`, from the whole of the previous year)
 - Personality page: the spending personality gets its own reveal as the last page before the outro, with bars for each thing a personality is chosen from (share kept, top category, weekends, regular payments, no-spend days, purchases a day), and appears under the year on the share card. The Highlights page keeps the stand-out purchases and regular payments
 - Net Worth page: change in the balance of every account over the year, with the start and end totals and the split between on-budget and off-budget accounts (`getAccountBalances`, `calculateNetWorth`). Balances match Actual's net worth report; starting balances of accounts added during the year are part of the change and are called out separately. Hovering an account shows its start and end balance, the change in money and percent, and whether it is on- or off-budget
@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Budget files are now opened with Actual's own API (`@actual-app/api`, browser build) instead of reading the SQLite file with sql.js. `src/services/fileApi.ts` keeps the same functions but asks Actual's engine: transactions through ActualQL (merged categories and payees resolved by Actual), budgets and the balances carried into the year from `getBudgetMonth`. A deleted category no longer shows a budget, as in Actual. The API is loaded only when a file is opened, and the imported copy is removed from the browser's storage when another file is loaded, the tab closes, or on the next visit
+- Content-Security-Policy in `netlify.toml` allows `worker-src 'self' blob:`, which the API's web worker needs
+- Whole-budget tests moved to Playwright (`e2e/budgets.spec.ts`): the test budgets are now created through Actual's API in the browser (including a real category merge and a deleted category) instead of hand-written database tables
+- When several purchases tie for the biggest, the earliest is named
+- README and AGENTS.md describe the new way budgets are read, and what is kept in the browser while a budget is open
 - README screenshot (`demo.png`) retaken from the demo budget to show the current intro page
 - The fastest and slowest weeks, and the pace chart, show the week's dates ("1–7 Jun") instead of a week number
 - The payees chart leaves out transfers between your own accounts
@@ -43,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Removed
 
+- `sql.js` and `jszip` dependencies, the WebAssembly copy plugin (`vite-plugin-copy-wasm.ts`), `public/sql-wasm-browser.wasm`, the sql.js type declarations and `getCategoryMappings`
 - Account Breakdown page: spending per account said little, and the Net Worth page now tells the story of each account
 
 ### Fixed

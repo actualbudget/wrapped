@@ -81,11 +81,19 @@ Remember: The CHANGELOG serves as a historical record of all project changes. Ke
 
 ## File API Service
 
-The File API service (`src/services/fileApi.ts`) provides functions to load and query an Actual Budget SQLite database from a zip file in the browser.
+The File API service (`src/services/fileApi.ts`) opens an exported budget (zip file) in the browser and reads it through Actual's own API, `@actual-app/api` (browser build). The API runs Actual's budget engine in a web worker; it is imported on demand (it is a large chunk) and started once. Queries use ActualQL (`api.q(...)` with `api.aqlQuery`), so merged categories and payees are already resolved, and budget figures come from `api.getBudgetMonth`, Actual's own calculation. Do not read the SQLite file directly.
+
+Things to know when changing it:
+
+- The API keeps the imported budget in the browser's storage. `initialize()` removes the previous budget, `shutdown()`/`clearBudget()` remove the open one, and starting the API removes any left by an earlier visit, so nothing is kept
+- `q('table').withDead()` includes deleted rows; `q('transactions').withoutValidatedRefs()` keeps the ids of deleted categories and payees (otherwise they come back as `null`)
+- A budget exported from a newer Actual than the installed `@actual-app/api` fails to import (`out-of-sync-migrations`); keep the dependency up to date
+- The worker is created from a `blob:` URL, which the Content-Security-Policy in `netlify.toml` allows with `worker-src 'self' blob:`
+- The package also lists `better-sqlite3` for its Node build, which this app never uses; `dependenciesMeta` in `package.json` stops it being compiled on install
 
 ### `initialize(file: File): Promise<void>`
 
-Initializes the file API by loading and parsing a zip file containing the Actual Budget SQLite database.
+Starts Actual's API if needed and imports the exported budget zip file with `api.importBudget`. Throws a `FileValidationError` when the file is too large, empty or not an Actual export, and a `DatabaseError` when it comes from a newer version of Actual.
 
 **Parameters:**
 
@@ -190,8 +198,8 @@ const expenses = transactions2026.filter(t => t.amount < 0);
 - `getAvailableYears(): Promise<number[]>`: years that have transactions, newest first
 - `getAccountBalances(year): Promise<AccountBalance[]>`: each account's balance at the start and end of the year. These are plain balances, matching Actual's net worth report. `addedBalance` is the part of the change that came from starting balances dated inside the year (accounts added part-way through), reported separately because it may or may not be new money
 - `getBudgetType(): Promise<'envelope' | 'tracking'>`: from the `budgetType` preference (`rollover`/`envelope` or `report`/`tracking`)
-- `getBudgetedAmounts(year)`: reads `zero_budgets` for envelope budgets and `reflect_budgets` for tracking budgets (income categories skipped). Rows left on a merged category are skipped: Actual has already added them to the category it merged into
-- `getBudgetCarryIn(year): Promise<Map<string, number>>`: what each category had left at the end of the previous year, found by replaying every earlier month
+- `getBudgetedAmounts(year)`: what each spending category was budgeted in each month, from `api.getBudgetMonth` (income categories skipped). Being Actual's own figures, they follow the budget type and include the budgets of merged categories; a deleted category has no budget
+- `getBudgetCarryIn(year): Promise<Map<string, number>>`: what each category had left at the end of the previous year, from Actual's figures for that December (kept when positive in an envelope budget, or whenever rollover is on)
 
 ### `integerToAmount(amount: number): number`
 
@@ -465,7 +473,7 @@ console.log(wrappedData.monthlyData);
 - **Category Merges**: When a category is deleted and merged into another category, transactions are automatically resolved through the `category_mapping` table:
   - Transactions from merged categories appear under the merged (target) category name
   - Handles transitive merges (Category A → B → C resolves to C)
-  - Budget rows left on a merged category are ignored, because Actual adds those amounts to the target category when it merges
+  - A merged category's budgets are part of the target category's, because Actual adds them when it merges
   - Only non-merged deleted categories show the "deleted: " prefix
 - Handles deleted categories/payees (marks with "deleted: " prefix for non-merged deleted categories)
 - Converts amounts from cents to dollars
@@ -639,15 +647,17 @@ function AnimatedStat({ label, value }: { label: string; value: number }) {
 
 ## Testing Against Whole Budgets
 
-`buildBudgetFile(fixture)` (`src/test-utils/budgetFixture.ts`) builds a real Actual export from a short description: accounts, categories (with merges), transactions and budget rows in either budget table. `src/services/budgets.integration.test.ts` loads those through `initialize()` and the real queries, so a change to a query or to the budget rules is checked against a real database rather than mocked query results. Add a fixture there when a budget behaves differently from what the app shows. The test replaces the app's sql.js loader with `loadSqlJs()`, since the app's loader fetches a URL.
+Actual's API needs a real browser, so whole budgets are tested with Playwright in `e2e/budgets.spec.ts`. `buildBudgetFile(fixture)` (`src/test-utils/budgetFixture.ts`) creates a budget from a short description by driving Actual's API as a person would use the app (accounts, categories, transactions, budgets and rollover, then deleting or merging categories) and exports it. `loadBudgetPage(fixture)` runs that export through `initialize()`, the real queries and `transformToWrappedData`. The spec loads the module in the page from the dev server and checks the results against figures worked out by hand. Add a fixture there when a budget behaves differently from what the app shows.
+
+`src/services/fileApi.test.ts` replaces `@actual-app/api` with a fake and only checks how its answers are turned into the app's types.
 
 ## Error Handling
 
 All fileApi functions throw errors if:
 
 - Database is not initialized (call `initialize()` first)
-- Database file is invalid or missing `db.sqlite`
-- SQL queries fail
+- The file is not an Actual export, or comes from a newer version of Actual
+- A query fails
 
 Always wrap fileApi calls in try-catch blocks:
 
@@ -673,6 +683,6 @@ The `useActualData` hook automatically handles errors and exposes them via the `
 ## Browser Compatibility
 
 - Requires browsers with WebAssembly support (all modern browsers)
-- Uses `sql.js` which loads WASM files from the public directory (bundled with the app)
+- Uses `@actual-app/api`'s browser build: a web worker with SQLite compiled to WebAssembly, all inlined in the package (nothing to copy or serve, no cross-origin isolation needed). It stores the open budget in the origin private file system, or IndexedDB where that is unavailable
 - Uses localStorage API for `useLocalStorage` hook
 - Uses `requestAnimationFrame` for `useAnimatedNumber` hook

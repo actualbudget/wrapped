@@ -36,8 +36,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a detailed history of changes.
 
 This application runs entirely in the browser with no backend server required. The app:
 
-- Uses **sql.js** (WebAssembly SQLite) to read the Actual Budget database directly in the browser
-- Processes data client-side using **JSZip** to extract the database from the exported zip file
+- Uses Actual's own API (**@actual-app/api**, browser build) to open the exported zip file. It runs Actual's budget engine in a web worker, so figures such as budgets and merged categories are worked out by Actual itself
 - Requires no server, no API calls, and no internet connection after initial load
 - All your financial data stays completely private on your device
 
@@ -105,8 +104,7 @@ yarn preview
 - **Vite 8** for build tooling
 - **Framer Motion** for animations
 - **Recharts** for data visualization
-- **sql.js** for in-browser SQLite database processing
-- **JSZip** for zip file extraction
+- **@actual-app/api** (browser build) to open and query the exported budget
 - **date-fns** for date utilities
 
 ## Development
@@ -162,14 +160,15 @@ This application is designed with privacy as a core principle:
 - **No Tracking**: No analytics, no cookies, no tracking scripts
 - **Open Source**: You can audit the code yourself
 
-Your exported budget file is loaded into memory, processed, and never stored permanently. Once you close the browser tab, the data is cleared.
+Your exported budget file never leaves your device. While it is open, Actual's engine keeps a working copy in this site's private browser storage (the origin private file system, or IndexedDB). That copy is removed when you load another file or close the tab; if the browser closes before that finishes, it is removed the next time you open the app. Clearing the site's data in your browser removes it too.
 
 ## Troubleshooting
 
 ### File Upload Issues
 
 - Ensure you're uploading a `.zip` file exported from Actual Budget
-- The file must contain a `db.sqlite` file inside
+- The file must be an unmodified Actual export (it contains `db.sqlite` and `metadata.json`)
+- A budget exported from a newer version of Actual than this app supports cannot be opened until the app's `@actual-app/api` dependency is updated
 - Check browser console for detailed error messages
 
 ### Missing Data

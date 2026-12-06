@@ -10,14 +10,15 @@ status = 200
 [build.environment]
 NODE_VERSION = "22"
 
-# Security headers
+# Security headers. worker-src allows blob: because @actual-app/api starts Actual's budget
+# engine in a web worker created from a blob URL; the app cannot open a budget without it.
 [[headers]]
 for = "/*"
 [headers.values]
 X-Frame-Options = "DENY"
 X-Content-Type-Options = "nosniff"
 Referrer-Policy = "strict-origin-when-cross-origin"
-Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self';"
+Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:;"
 
 # Domain configuration: wrapped.actualbudget.org
 # Set this in Netlify dashboard: Site settings > Domain management > Custom domains

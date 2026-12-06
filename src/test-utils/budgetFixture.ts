@@ -1,162 +1,182 @@
-import JSZip from 'jszip';
-import { vi } from 'vitest';
+import {
+  getAccounts,
+  getAllTransactionsForYear,
+  getBudgetCarryIn,
+  getBudgetedAmounts,
+  getBudgetType,
+  getCategories,
+  getPayees,
+  initialize,
+  shutdown,
+} from '../services/fileApi';
+import type { BudgetComparisonData, BudgetType } from '../types';
+import { transformToWrappedData } from '../utils/dataTransform';
 
 /**
- * Builds small but real Actual budget exports for tests: a SQLite database with Actual's own
- * table definitions, zipped the way an export is. Tests run the whole pipeline over them instead of mocking each query.
+ * Builds small but real Actual budgets for tests, by driving Actual's own API the way a
+ * person would use the app (add accounts and categories, enter transactions, set budgets,
+ * merge a category), then exporting the result. It needs a real browser, so it is run from
+ * the Playwright tests in `e2e/budgets.spec.ts`, which load this module in the page.
  */
 
 export interface BudgetFixture {
-  /** Value of the `budgetType` preference; left out of the file when undefined */
-  budgetType?: 'rollover' | 'report' | 'envelope' | 'tracking';
+  /** Left out for a budget that never recorded its type */
+  budgetType?: 'envelope' | 'tracking';
   accounts: Array<{ id: string; name: string; offbudget?: boolean }>;
   groups: Array<{ id: string; name: string; isIncome?: boolean }>;
-  categories: Array<{
-    id: string;
-    name: string;
-    group: string;
-    isIncome?: boolean;
-    deleted?: boolean;
-    /** The category this one was merged into when it was deleted */
-    mergedInto?: string;
-  }>;
-  payees?: Array<{ id: string; name: string; transferAccount?: string }>;
+  categories: Array<{ id: string; name: string; group: string; isIncome?: boolean }>;
   transactions: Array<{
-    id: string;
     account: string;
     date: string; // yyyy-MM-dd
     amount: number; // In currency units; negative is spending
     category?: string;
     payee?: string;
-    isParent?: boolean;
-    parentId?: string;
-    startingBalance?: boolean;
+    /** Makes this a split transaction; the parts must add up to `amount` */
+    split?: Array<{ amount: number; category: string }>;
   }>;
   budgets: Array<{
-    /** zero_budgets holds envelope budgets, reflect_budgets tracking budgets */
-    table: 'zero_budgets' | 'reflect_budgets';
     month: string; // yyyy-MM
     category: string;
     amount: number; // In currency units
     carryover?: boolean;
+    /** Set the amount while the budget is switched to this type, leaving a stray row */
+    whileType?: 'envelope' | 'tracking';
   }>;
-}
-
-type SqlJs = Awaited<ReturnType<typeof import('sql.js').default>>;
-
-// The tables the app reads, as Actual defines them (taken from an exported budget's
-// sqlite_master). Update these if Actual's schema changes.
-const ACTUAL_TABLES = [
-  'CREATE TABLE accounts (id TEXT PRIMARY KEY, account_id TEXT, name TEXT, balance_current INTEGER, balance_available INTEGER, balance_limit INTEGER, mask TEXT, official_name TEXT, subtype TEXT, bank TEXT, offbudget INTEGER DEFAULT 0, closed INTEGER DEFAULT 0, tombstone INTEGER DEFAULT 0, sort_order REAL, type TEXT, account_sync_source TEXT, last_sync text, last_reconciled text)',
-  'CREATE TABLE transactions (id TEXT PRIMARY KEY, isParent INTEGER DEFAULT 0, isChild INTEGER DEFAULT 0, acct TEXT, category TEXT, amount INTEGER, description TEXT, notes TEXT, date INTEGER, financial_id TEXT, type TEXT, location TEXT, error TEXT, imported_description TEXT, starting_balance_flag INTEGER DEFAULT 0, transferred_id TEXT, sort_order REAL, tombstone INTEGER DEFAULT 0, cleared INTEGER DEFAULT 1, pending INTEGER DEFAULT 0, parent_id TEXT, schedule TEXT, reconciled INTEGER DEFAULT 0, raw_synced_data text)',
-  'CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, is_income INTEGER DEFAULT 0, cat_group TEXT, sort_order REAL, tombstone INTEGER DEFAULT 0, hidden BOOLEAN NOT NULL DEFAULT 0, goal_def TEXT DEFAULT null, template_settings JSON DEFAULT \'{"source": "notes"}\')',
-  'CREATE TABLE category_groups (id TEXT PRIMARY KEY, name TEXT, is_income INTEGER DEFAULT 0, sort_order REAL, tombstone INTEGER DEFAULT 0, hidden BOOLEAN NOT NULL DEFAULT 0)',
-  'CREATE TABLE category_mapping (id TEXT PRIMARY KEY, transferId TEXT)',
-  'CREATE TABLE payees (id TEXT PRIMARY KEY, name TEXT, category TEXT, tombstone INTEGER DEFAULT 0, transfer_acct TEXT, favorite INTEGER DEFAULT 0 DEFAULT FALSE, learn_categories BOOLEAN DEFAULT 1)',
-  'CREATE TABLE payee_mapping (id TEXT PRIMARY KEY, targetId TEXT)',
-  'CREATE TABLE zero_budgets (id TEXT PRIMARY KEY, month INTEGER, category TEXT, amount INTEGER DEFAULT 0, carryover INTEGER DEFAULT 0, goal INTEGER DEFAULT null, long_goal INTEGER DEFAULT null)',
-  'CREATE TABLE reflect_budgets (id TEXT PRIMARY KEY, month INTEGER, category TEXT, amount INTEGER DEFAULT 0, carryover INTEGER DEFAULT 0, goal INTEGER DEFAULT null, long_goal INTEGER DEFAULT null)',
-  'CREATE TABLE preferences (id TEXT PRIMARY KEY, value TEXT)',
-];
-
-/**
- * sql.js as Node loads it. The app's own loader points at a URL, which only works in a
- * browser; with no options sql.js finds its WebAssembly file beside its script.
- */
-export async function loadSqlJs(): Promise<SqlJs> {
-  const { default: initSqlJs } = await vi.importActual<typeof import('sql.js')>('sql.js');
-  return initSqlJs();
+  /** Categories deleted after everything else, optionally merged into another */
+  deletions?: Array<{ category: string; mergeInto?: string }>;
 }
 
 const cents = (amount: number) => Math.round(amount * 100);
-const flag = (value?: boolean) => (value ? 1 : 0);
 
+/** Create the budget in Actual and return its export, as a person would download it */
 export async function buildBudgetFile(fixture: BudgetFixture): Promise<File> {
-  const SQL = await loadSqlJs();
-  const db = new SQL.Database();
-  ACTUAL_TABLES.forEach(table => db.run(table));
+  const api = await import('@actual-app/api');
+  await api.init({});
+  let contents: Uint8Array;
+  const categoryIds = new Map<string, string>();
+  const categoryId = (id?: string) => (id ? categoryIds.get(id) : undefined);
+  try {
+    await api.runImport(`fixture-${Date.now()}`, async () => {
+      const setType = (type?: 'envelope' | 'tracking') =>
+        type ? api.setPreference('budgetType', type) : Promise.resolve();
+      await setType(fixture.budgetType);
 
-  if (fixture.budgetType) {
-    db.run("INSERT INTO preferences (id, value) VALUES ('budgetType', ?)", [fixture.budgetType]);
+      const accountIds = new Map<string, string>();
+      for (const account of fixture.accounts) {
+        const id = await api.createAccount({
+          name: account.name,
+          offbudget: Boolean(account.offbudget),
+        });
+        accountIds.set(account.id, id);
+      }
+      const groupIds = new Map<string, string>();
+      for (const group of fixture.groups) {
+        const id = await api.createCategoryGroup({
+          name: group.name,
+          is_income: Boolean(group.isIncome),
+        });
+        groupIds.set(group.id, id);
+      }
+      for (const category of fixture.categories) {
+        const id = await api.createCategory({
+          name: category.name,
+          group_id: groupIds.get(category.group)!,
+          is_income: Boolean(category.isIncome),
+        });
+        categoryIds.set(category.id, id);
+      }
+
+      for (const [account, id] of accountIds) {
+        const transactions = fixture.transactions
+          .filter(transaction => transaction.account === account)
+          .map(transaction => ({
+            date: transaction.date,
+            amount: cents(transaction.amount),
+            category: categoryId(transaction.category),
+            payee_name: transaction.payee,
+            subtransactions: transaction.split?.map(part => ({
+              amount: cents(part.amount),
+              category: categoryId(part.category),
+            })),
+          }));
+        if (transactions.length > 0) {
+          await api.addTransactions(id, transactions);
+        }
+      }
+
+      for (const budget of fixture.budgets) {
+        const id = categoryId(budget.category)!;
+        await setType(budget.whileType);
+        await api.setBudgetAmount(budget.month, id, cents(budget.amount));
+        // Actual applies a change of rollover to that month and every month after it
+        if (budget.carryover !== undefined) {
+          await api.setBudgetCarryover(budget.month, id, budget.carryover);
+        }
+        if (budget.whileType) {
+          await setType(fixture.budgetType ?? 'envelope');
+        }
+      }
+    });
+    // Deleting happens once the budget is open, as it would in the app: a merge moves the
+    // old category's budgets across month by month, and the months only exist by then
+    for (const deletion of fixture.deletions || []) {
+      await api.deleteCategory(categoryId(deletion.category)!, categoryId(deletion.mergeInto));
+    }
+    contents = await api.exportBudget();
+  } finally {
+    await api.shutdown();
   }
-  fixture.accounts.forEach((account, index) => {
-    db.run('INSERT INTO accounts (id, name, offbudget, sort_order) VALUES (?, ?, ?, ?)', [
-      account.id,
-      account.name,
-      flag(account.offbudget),
-      index,
-    ]);
-  });
-  fixture.groups.forEach((group, index) => {
-    db.run('INSERT INTO category_groups (id, name, is_income, sort_order) VALUES (?, ?, ?, ?)', [
-      group.id,
-      group.name,
-      flag(group.isIncome),
-      index,
-    ]);
-  });
-  fixture.categories.forEach((category, index) => {
-    db.run(
-      'INSERT INTO categories (id, name, is_income, cat_group, sort_order, tombstone) VALUES (?, ?, ?, ?, ?, ?)',
-      [
-        category.id,
-        category.name,
-        flag(category.isIncome),
-        category.group,
-        index,
-        flag(category.deleted),
-      ],
-    );
-    db.run('INSERT INTO category_mapping (id, transferId) VALUES (?, ?)', [
-      category.id,
-      category.mergedInto || category.id,
-    ]);
-  });
-  (fixture.payees || []).forEach(payee => {
-    db.run('INSERT INTO payees (id, name, transfer_acct) VALUES (?, ?, ?)', [
-      payee.id,
-      payee.name,
-      payee.transferAccount ?? null,
-    ]);
-    db.run('INSERT INTO payee_mapping (id, targetId) VALUES (?, ?)', [payee.id, payee.id]);
-  });
-  fixture.transactions.forEach(transaction => {
-    db.run(
-      `INSERT INTO transactions
-         (id, acct, date, amount, category, description, isParent, isChild, parent_id, starting_balance_flag)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        transaction.id,
-        transaction.account,
-        Number(transaction.date.split('-').join('')),
-        cents(transaction.amount),
-        transaction.category ?? null,
-        transaction.payee ?? null,
-        flag(transaction.isParent),
-        flag(Boolean(transaction.parentId)),
-        transaction.parentId ?? null,
-        flag(transaction.startingBalance),
-      ],
-    );
-  });
-  fixture.budgets.forEach(budget => {
-    const month = Number(budget.month.replace('-', ''));
-    db.run(
-      `INSERT INTO ${budget.table} (id, month, category, amount, carryover) VALUES (?, ?, ?, ?, ?)`,
-      [
-        `${month}-${budget.category}`,
-        month,
-        budget.category,
-        cents(budget.amount),
-        flag(budget.carryover),
-      ],
-    );
-  });
+  return new File([contents as BlobPart], 'test-budget.zip', { type: 'application/zip' });
+}
 
-  const zip = new JSZip();
-  zip.file('db.sqlite', db.export());
-  zip.file('metadata.json', JSON.stringify({ id: 'test-budget', budgetName: 'Test Budget' }));
-  db.close();
-  const bytes = await zip.generateAsync({ type: 'uint8array' });
-  return new File([bytes as BlobPart], 'test-budget.zip', { type: 'application/zip' });
+export interface LoadedBudgetPage {
+  budgetType: BudgetType;
+  /** Category name -> balance brought into the year */
+  carryIn: Record<string, number>;
+  comparison: BudgetComparisonData;
+  /** Spending category name -> amount spent in the year */
+  spending: Record<string, number>;
+}
+
+/**
+ * Run a fixture through the same steps the app runs: open the export, read the budget and
+ * what was carried in, and build the budget page data.
+ */
+export async function loadBudgetPage(fixture: BudgetFixture, year = 2026) {
+  await initialize(await buildBudgetFile(fixture));
+  try {
+    const budgetType = await getBudgetType();
+    const budgetCarryIn = await getBudgetCarryIn(year);
+    const categories = await getCategories();
+    const data = transformToWrappedData(
+      await getAllTransactionsForYear(year),
+      categories,
+      await getPayees(),
+      await getAccounts(),
+      year,
+      false,
+      true,
+      false,
+      '$',
+      await getBudgetedAmounts(year),
+      new Map(),
+      new Map(),
+      true,
+      { budgetCarryIn, budgetType },
+    );
+    const names = new Map(categories.map(category => [category.id, category.name]));
+    const carryIn: Record<string, number> = {};
+    budgetCarryIn.forEach((amount, id) => {
+      carryIn[names.get(id) || id] = amount;
+    });
+    const loaded: LoadedBudgetPage = {
+      budgetType,
+      carryIn,
+      comparison: data.budgetComparison!,
+      spending: Object.fromEntries(data.topCategories.map(c => [c.categoryName, c.amount])),
+    };
+    return loaded;
+  } finally {
+    await shutdown();
+  }
 }
