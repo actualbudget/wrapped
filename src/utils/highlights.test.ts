@@ -148,7 +148,7 @@ describe('calculateHighlights', () => {
 
     expect(traits).toEqual([
       { label: 'Kept of what came in', value: '10%', share: 0.1 },
-      { label: 'Went on Food', value: '62%', share: 0.62 },
+      { label: 'Went on your biggest category', value: '62%', share: 0.62 },
       { label: 'Spent at weekends', value: '50%', share: 0.5 },
       { label: 'Went on regular payments', value: '0%', share: 0 },
       { label: 'Days with no spending', value: '80%', share: 0.8 },

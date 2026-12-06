@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Legend } from 'recharts';
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
 import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
+import { savingsHeadline } from '../../utils/headlines';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -16,6 +17,7 @@ const SAVINGS_COLORS = ['#43e97b', '#764ba2'];
 
 export function SavingsRatePage({ data }: SavingsRatePageProps) {
   const chart = useChartLayout();
+  const lead = savingsHeadline(data);
   const animatedRate = useAnimatedNumber(data.savingsRate, 1500, 1);
   const savingsAmount = Math.max(0, data.netSavings);
   const expensesAmount = data.totalExpenses;
@@ -33,13 +35,14 @@ export function SavingsRatePage({ data }: SavingsRatePageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
+        <p className={styles.eyebrow}>Savings Rate</p>
         <motion.h2
           className={styles.sectionTitle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Savings Rate
+          {lead.headline}
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -47,9 +50,7 @@ export function SavingsRatePage({ data }: SavingsRatePageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          {data.netSavings >= 0
-            ? 'Great job saving this year!'
-            : "Let's work on improving this next year"}
+          {lead.detail ?? `Income against spending in ${data.year}`}
         </motion.p>
 
         <motion.div

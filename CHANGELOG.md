@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Pages lead with a sentence drawn from the data (for example "You paid Landlord £9,600, more than anyone else") with the old title as a small label above it (`src/utils/headlines.ts`). The payee views are now "Most spent" and "Most visited", and the headline names both. Starting balances are no longer listed as a payee
 - The daily spending figure is now the median day (`spendingVelocity.dailyMedian`, the median of the days that had spending), with the number of spending days and the mean shown beneath it, so one large purchase no longer sets the pace
 - Category Trends is now part of the Top Spending Categories page, and Spending Velocity part of the calendar page, so each subject is told on one page (`CategoryTrendsChart`, `SpendingPaceChart`)
 - Pages are grouped into chapters (the big picture, where it went, when it went, the plan, the fun bit) and reordered to match; the chapter name is shown beside the progress bar

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 
 import type { WrappedData } from '../../types';
 import { formatMoney } from '../../utils/format';
+import { highlightsHeadline } from '../../utils/headlines';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -14,6 +15,7 @@ interface HighlightsPageProps {
 const MAX_RECURRING = 6;
 
 export function HighlightsPage({ data }: HighlightsPageProps) {
+  const lead = highlightsHeadline(data);
   const highlights = data.highlights;
   const symbol = data.currencySymbol;
 
@@ -38,8 +40,11 @@ export function HighlightsPage({ data }: HighlightsPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
-        <h2 className={styles.sectionTitle}>Highlights</h2>
-        <p className={styles.sectionSubtitle}>The moments that stood out this year</p>
+        <p className={styles.eyebrow}>Highlights</p>
+        <h2 className={styles.sectionTitle}>{lead?.headline ?? 'Highlights'}</h2>
+        <p className={styles.sectionSubtitle}>
+          {lead?.detail ?? 'The moments that stood out this year'}
+        </p>
 
         <div className={styles.statsGrid}>
           {biggestPurchase && (

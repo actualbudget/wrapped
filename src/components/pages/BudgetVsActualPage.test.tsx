@@ -56,12 +56,13 @@ describe('BudgetVsActualPage', () => {
     expect(screen.getByText('Budget vs Actual')).toBeInTheDocument();
   });
 
-  it('displays subtitle', () => {
+  it('leads with how the year compared with the budget', () => {
     const mockData = createMockWrappedData({
       budgetComparison: createMockBudgetComparison(),
     });
     render(<BudgetVsActualPage data={mockData} />);
-    expect(screen.getByText('How your spending compared to your budget')).toBeInTheDocument();
+    expect(screen.getByText('You came in $600 under budget')).toBeInTheDocument();
+    expect(screen.getByText('$19,800 spent of $20,400 budgeted')).toBeInTheDocument();
   });
 
   it('displays "No budget data available" when budget comparison is missing', () => {

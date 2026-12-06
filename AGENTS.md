@@ -482,6 +482,8 @@ console.log(wrappedData.monthlyData);
 
 Pages that need optional data (`netWorth`, `yearComparison`, `highlights`) declare `isAvailable` in the `PAGES` list in `src/App.tsx` and are skipped when it is missing.
 
+Each entry in `PAGES` also names its `chapter` (the big picture, where it went, when it went, the plan, the fun bit), shown beside the progress bar; keep pages of one chapter together. A page leads with a sentence from `src/utils/headlines.ts` (one function per page, returning `null` when the data cannot support one) and shows its plain title as a small label above (`styles.eyebrow`). New pages should follow the same pattern.
+
 ### Share card (`src/utils/shareCard.ts`)
 
 The shareable summary image on the final page is built in two steps so its content can be tested without a canvas:

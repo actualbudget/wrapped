@@ -15,6 +15,7 @@ import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
 import { useChartLayout } from '../../hooks/useChartLayout';
 import { integerToAmount } from '../../services/fileApi';
 import type { WrappedData } from '../../types';
+import { monthlyHeadline } from '../../utils/headlines';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -24,6 +25,7 @@ interface MonthlyBreakdownPageProps {
 }
 
 export function MonthlyBreakdownPage({ data }: MonthlyBreakdownPageProps) {
+  const lead = monthlyHeadline(data);
   const chart = useChartLayout();
   const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(new Set());
 
@@ -99,13 +101,14 @@ export function MonthlyBreakdownPage({ data }: MonthlyBreakdownPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
+        <p className={styles.eyebrow}>Monthly Breakdown</p>
         <motion.h2
           className={styles.sectionTitle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Monthly Breakdown
+          {lead?.headline ?? 'Monthly Breakdown'}
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -113,7 +116,7 @@ export function MonthlyBreakdownPage({ data }: MonthlyBreakdownPageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          Your income and expenses throughout the year
+          {lead?.detail ?? 'Your income and expenses throughout the year'}
         </motion.p>
 
         <div className={styles.chartContainer}>

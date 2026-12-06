@@ -91,10 +91,10 @@ export function YearComparisonPage({ data }: YearComparisonPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
-        <h2 className={styles.sectionTitle}>
+        <p className={styles.eyebrow}>
           {data.year} vs {previousYear}
-        </h2>
-        <p className={styles.sectionSubtitle}>{headline}</p>
+        </p>
+        <h2 className={styles.sectionTitle}>{headline}</h2>
 
         <div className={styles.statsGrid}>
           <div className={styles.statCard}>

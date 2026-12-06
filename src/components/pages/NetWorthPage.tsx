@@ -15,6 +15,7 @@ import {
 import { useChartLayout } from '../../hooks/useChartLayout';
 import type { WrappedData } from '../../types';
 import { formatMoney, truncateLabel } from '../../utils/format';
+import { netWorthHeadline } from '../../utils/headlines';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -128,6 +129,7 @@ export function NetWorthPage({ data }: NetWorthPageProps) {
     );
   }
 
+  const lead = netWorthHeadline(data);
   const endLabel = data.daysElapsed && data.daysElapsed < 365 ? 'Now' : `End of ${data.year}`;
   const hasOffBudget = netWorth.accounts.some(account => account.offbudget);
 
@@ -139,11 +141,10 @@ export function NetWorthPage({ data }: NetWorthPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
-        <h2 className={styles.sectionTitle}>Net Worth</h2>
+        <p className={styles.eyebrow}>Net Worth</p>
+        <h2 className={styles.sectionTitle}>{lead?.headline ?? 'Net Worth'}</h2>
         <p className={styles.sectionSubtitle}>
-          {netWorth.change >= 0
-            ? `Everything you own, less what you owe, grew in ${data.year}`
-            : `Everything you own, less what you owe, fell in ${data.year}`}
+          {lead?.detail ?? 'Everything you own, less what you owe'}
         </p>
 
         <motion.div

@@ -16,6 +16,7 @@ import {
 import { useAnimatedNumber } from '../../hooks/useAnimatedNumber';
 import { useChartLayout } from '../../hooks/useChartLayout';
 import type { BudgetComparisonData, WrappedData } from '../../types';
+import { budgetHeadline } from '../../utils/headlines';
 import { PageContainer } from '../PageContainer';
 
 import styles from './Page.module.css';
@@ -82,6 +83,7 @@ function BudgetComparisonView({
   budgetComparison: BudgetComparisonData;
 }) {
   const chart = useChartLayout();
+  const lead = budgetHeadline(data);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
   // Group categories by category group and sort alphabetically within each group
@@ -319,13 +321,14 @@ function BudgetComparisonView({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
+        <p className={styles.eyebrow}>Budget vs Actual</p>
         <motion.h2
           className={styles.sectionTitle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Budget vs Actual
+          {lead?.headline ?? 'Budget vs Actual'}
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -333,7 +336,7 @@ function BudgetComparisonView({
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          How your spending compared to your budget
+          {lead?.detail ?? 'How your spending compared to your budget'}
         </motion.p>
 
         {/* Overall Summary Stats */}

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 
 import type { WrappedData } from '../../types';
+import { calendarHeadline } from '../../utils/headlines';
 import { CalendarHeatmap } from '../charts/CalendarHeatmap';
 import { SpendingPaceChart } from '../charts/SpendingPaceChart';
 import { PageContainer } from '../PageContainer';
@@ -15,6 +16,7 @@ interface CalendarHeatmapPageProps {
 }
 
 export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
+  const lead = calendarHeadline(data);
   const [viewMode, setViewMode] = useState<'count' | 'amount'>('count');
   const totalTransactions = data.calendarData.reduce((sum, day) => sum + day.count, 0);
   // Average over the days that have happened so far, not always a full year
@@ -33,13 +35,14 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
+        <p className={styles.eyebrow}>Your Year, Day by Day</p>
         <motion.h2
           className={styles.sectionTitle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Your Year, Day by Day
+          {lead?.headline ?? 'Your Year, Day by Day'}
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -47,7 +50,7 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          When you spent, and how fast
+          {lead?.detail ?? 'When you spent, and how fast'}
         </motion.p>
 
         {/* Toggle buttons - centered and outside scrollable area */}

@@ -185,7 +185,8 @@ function personalityTraits(
   }
   if (topCategory) {
     traits.push({
-      label: `Went on ${topCategory.name}`,
+      // Not named here: the bar is about how concentrated spending was, whichever category
+      label: 'Went on your biggest category',
       value: percent(topCategory.percentage),
       share: share(topCategory.percentage),
     });

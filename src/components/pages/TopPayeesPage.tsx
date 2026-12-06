@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 
 import type { WrappedData } from '../../types';
+import { isStartingBalance, payeesHeadline } from '../../utils/headlines';
 import { ClickableBarChart } from '../charts/ClickableBarChart';
 import { PageContainer } from '../PageContainer';
 
@@ -25,12 +26,14 @@ const PAYEE_COLORS = [
 ];
 
 export function TopPayeesPage({ data }: TopPayeesPageProps) {
+  const lead = payeesHeadline(data);
   const [viewMode, setViewMode] = useState<'amount' | 'count'>('amount');
 
   // Use allPayees if available, otherwise fall back to topPayees
   // Note: Transfer transactions are already filtered out in dataTransform
   const availablePayees = data.allPayees || data.topPayees;
-  const sortedPayees = [...availablePayees]
+  const sortedPayees = availablePayees
+    .filter(payee => !isStartingBalance(payee.payee || ''))
     .sort((a, b) => {
       if (viewMode === 'amount') {
         return b.amount - a.amount;
@@ -60,13 +63,14 @@ export function TopPayeesPage({ data }: TopPayeesPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
+        <p className={styles.eyebrow}>Top Payees</p>
         <motion.h2
           className={styles.sectionTitle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Top Payees
+          {lead?.headline ?? 'Top Payees'}
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -74,7 +78,7 @@ export function TopPayeesPage({ data }: TopPayeesPageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          Who received your money this year
+          {lead?.detail ?? 'Who received your money this year'}
         </motion.p>
 
         {/* View mode toggle */}
@@ -105,7 +109,7 @@ export function TopPayeesPage({ data }: TopPayeesPageProps) {
               transition: 'all 0.2s',
             }}
           >
-            Amount
+            Most spent
           </button>
           <button
             onClick={() => setViewMode('count')}
@@ -122,7 +126,7 @@ export function TopPayeesPage({ data }: TopPayeesPageProps) {
               transition: 'all 0.2s',
             }}
           >
-            Transaction Count
+            Most visited
           </button>
         </motion.div>
 

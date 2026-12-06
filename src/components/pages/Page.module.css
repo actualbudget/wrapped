@@ -111,6 +111,16 @@
   border-radius: 4px;
 }
 
+.eyebrow {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0 0 0.75rem;
+  text-align: center;
+}
+
 .subheading {
   font-size: 1.5rem;
   font-weight: 700;

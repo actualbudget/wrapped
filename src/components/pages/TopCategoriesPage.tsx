@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 
 import type { WrappedData } from '../../types';
+import { categoriesHeadline } from '../../utils/headlines';
 import { CategoryTrendsChart } from '../charts/CategoryTrendsChart';
 import { ClickableBarChart } from '../charts/ClickableBarChart';
 import { PageContainer } from '../PageContainer';
@@ -25,6 +26,7 @@ const CATEGORY_COLORS = [
 ];
 
 export function TopCategoriesPage({ data }: TopCategoriesPageProps) {
+  const lead = categoriesHeadline(data);
   const chartData = data.topCategories.map(cat => ({
     id: cat.categoryId,
     name:
@@ -42,13 +44,14 @@ export function TopCategoriesPage({ data }: TopCategoriesPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
+        <p className={styles.eyebrow}>Top Spending Categories</p>
         <motion.h2
           className={styles.sectionTitle}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Top Spending Categories
+          {lead?.headline ?? 'Top Spending Categories'}
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -56,7 +59,7 @@ export function TopCategoriesPage({ data }: TopCategoriesPageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          Where your money went this year
+          {lead?.detail ?? 'Where your money went this year'}
         </motion.p>
 
         <div className={styles.chartContainer}>
