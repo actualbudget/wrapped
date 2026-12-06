@@ -1764,6 +1764,26 @@ describe('transformToWrappedData', () => {
       expect(trackingWithRollover.monthlyBudgets[1].carryForward).toBe(400);
     });
   });
+
+  describe('Highlights and full category list', () => {
+    it('includes every category and the stand-out purchase', () => {
+      const transactions = Array.from({ length: 12 }, (_, index) =>
+        createMockTransaction({
+          id: `t${index}`,
+          category: `cat${index}`,
+          payee: 'shop',
+          amount: -(index + 1) * 1000,
+        }),
+      );
+
+      const result = transformToWrappedData(transactions, [], [{ id: 'shop', name: 'Shop' }], []);
+
+      expect(result.topCategories).toHaveLength(10);
+      expect(result.allCategorySpending).toHaveLength(12);
+      expect(result.highlights?.biggestPurchase).toMatchObject({ payee: 'Shop', amount: 120 });
+    });
+  });
+
   describe('Split transactions paid partly to another account', () => {
     it('counts the children once and not the parent, even when the parent is a transfer', () => {
       const accounts: Account[] = [
@@ -1801,6 +1821,7 @@ describe('transformToWrappedData', () => {
       expect(result.transactionStats.totalCount).toBe(2);
     });
   });
+
   describe('Starting balances filed under a category', () => {
     const payees = [
       { id: 'dad', name: 'Dad' },
@@ -1823,6 +1844,8 @@ describe('transformToWrappedData', () => {
       expect(result.totalIncome).toBe(0);
       expect(result.totalExpenses).toBe(0);
       expect(result.netSavings).toBe(0);
+      // It is real for the totals but it is not a purchase
+      expect(result.highlights?.biggestPurchase).toBeNull();
     });
 
     it('still excludes one in an income category', () => {

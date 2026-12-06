@@ -39,6 +39,7 @@ import type {
 } from '../types';
 import { DataTransformError, getErrorMessage, isDataTransformError } from '../types/errors';
 import { SAVINGS_MILESTONE_THRESHOLDS, DEFAULT_YEAR, DAYS_PER_MONTH } from './constants';
+import { calculateHighlights } from './highlights';
 
 /** Extra inputs that only some callers have */
 export interface TransformOptions {
@@ -48,7 +49,6 @@ export interface TransformOptions {
   budgetType?: BudgetType;
 }
 
-// Use DEFAULT_YEAR constant instead of hardcoded value
 const MONTHS = [
   'January',
   'February',
@@ -669,19 +669,16 @@ export function transformToWrappedData(
       });
     }
 
-    const topCategories: CategorySpending[] = Array.from(categoryMap.entries())
+    const allCategorySpending: CategorySpending[] = Array.from(categoryMap.entries())
       .map(([id, data]) => ({
         categoryId: id,
         categoryName: data.name,
         amount: data.amount,
-        percentage: 0, // Will calculate after sorting
+        percentage: percentageBase > 0 ? (data.amount / percentageBase) * 100 : 0,
       }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 10)
-      .map(cat => ({
-        ...cat,
-        percentage: percentageBase > 0 ? (cat.amount / percentageBase) * 100 : 0,
-      }));
+      .sort((a, b) => b.amount - a.amount);
+
+    const topCategories: CategorySpending[] = allCategorySpending.slice(0, 10);
 
     // Category trends
     const categoryTrends: CategoryTrend[] = topCategories.slice(0, 10).map(cat => {
@@ -707,128 +704,55 @@ export function transformToWrappedData(
 
     const payeeMap = new Map<string, { amount: number; count: number; name: string }>();
 
-    // Helper function to process a transaction for payee aggregation
-    const processTransactionForPayee = (t: Transaction, isExpense: boolean) => {
+    // The name a transaction's payee is reported under: transfers by the account at the
+    // other end, deleted payees with a "deleted: " prefix, and never a raw ID.
+    const resolvePayeeName = (t: Transaction): string => {
       const payeeId = t.payee;
+      let basePayeeName = 'Unknown';
 
-      // Check if this is a transfer first
-      const isTransfer = payeeId && payeeIdToTransferAcct.has(payeeId);
-      let basePayeeName: string;
-
-      if (isTransfer && payeeId) {
-        // This is a transfer - get the RECEIVING (destination) account name
-        // Note: t.account is the SOURCE account, but we want the RECEIVING account name
-        // The payee's transfer_acct field points to the destination/receiving account
-        const receivingAccountId = payeeIdToTransferAcct.get(payeeId);
-        if (receivingAccountId) {
-          const receivingAccountName =
-            accountIdToName.get(receivingAccountId) || receivingAccountId;
-          basePayeeName = `Transfer: ${receivingAccountName}`;
-        } else {
-          basePayeeName = 'Unknown';
+      if (payeeId && payeeIdToTransferAcct.has(payeeId)) {
+        const otherAccountId = payeeIdToTransferAcct.get(payeeId);
+        if (otherAccountId) {
+          basePayeeName = `Transfer: ${accountIdToName.get(otherAccountId) || otherAccountId}`;
         }
-      } else {
-        // Regular payee - get payee name - prioritize: mapping > transaction payee_name > "Unknown" (never use ID)
-        if (payeeId && payeeIdToName.has(payeeId)) {
-          // Found in mapping
-          basePayeeName = payeeIdToName.get(payeeId)!;
-        } else if (t.payee_name && t.payee_name.trim() !== '') {
-          // Check if payee_name is "unknown" (case-insensitive)
-          if (t.payee_name.trim().toLowerCase() === 'unknown') {
-            basePayeeName = 'Unknown';
-          } else {
-            // Check if payee_name looks like an ID (exists in our mapping but as a key, not a name)
-            // If it's the same as payeeId, it's likely an ID, not a name
-            const looksLikeId = t.payee_name === payeeId || payeeIdToName.has(t.payee_name);
-            if (looksLikeId && payeeIdToName.has(t.payee_name)) {
-              // It's actually an ID, look it up
-              basePayeeName = payeeIdToName.get(t.payee_name)!;
-            } else if (!looksLikeId) {
-              // It's a real name, use it
-              basePayeeName = t.payee_name;
-            } else {
-              // It looks like an ID but we can't find it in mapping, use "Unknown"
-              basePayeeName = 'Unknown';
-            }
+      } else if (payeeId && payeeIdToName.has(payeeId)) {
+        basePayeeName = payeeIdToName.get(payeeId)!;
+      } else if (t.payee_name && t.payee_name.trim() !== '') {
+        if (t.payee_name.trim().toLowerCase() !== 'unknown') {
+          // payee_name sometimes holds an ID rather than a name
+          const looksLikeId = t.payee_name === payeeId || payeeIdToName.has(t.payee_name);
+          if (!looksLikeId) {
+            basePayeeName = t.payee_name;
+          } else if (payeeIdToName.has(t.payee_name)) {
+            basePayeeName = payeeIdToName.get(t.payee_name)!;
           }
-        } else {
-          // Fallback to "Unknown" instead of showing the ID
-          basePayeeName = 'Unknown';
         }
       }
 
-      // Check if payee is deleted (from mapping or transaction)
       const isDeleted = (payeeId && payeeIdToTombstone.get(payeeId)) || t.payee_tombstone || false;
-      const payeeName = isDeleted ? `deleted: ${basePayeeName}` : basePayeeName;
-      const amount = integerToAmount(Math.abs(t.amount));
+      return isDeleted ? `deleted: ${basePayeeName}` : basePayeeName;
+    };
 
-      // Use payee name as the key for grouping
+    // Expenses add to a payee's total. Inflows are always counted as transactions, and
+    // reduce the total only when net totals are on.
+    const processTransactionForPayee = (t: Transaction, amountChange: number) => {
+      const payeeName = resolvePayeeName(t);
       const existing = payeeMap.get(payeeName) || { amount: 0, count: 0, name: payeeName };
       payeeMap.set(payeeName, {
         ...existing,
-        // For expenses (negative amounts): add to payee total
-        // For income (positive amounts): subtract from payee total (when includeIncomeInCategories is true)
-        amount: existing.amount + (isExpense ? amount : -amount),
+        amount: existing.amount + amountChange,
         count: existing.count + 1,
       });
     };
 
-    // Process expense transactions (always included)
     expenseTransactions.forEach(t => {
-      processTransactionForPayee(t, true);
+      processTransactionForPayee(t, integerToAmount(Math.abs(t.amount)));
     });
-
-    // Process income transactions
-    // When includeIncomeInCategories is true: subtract from amount and increment count
-    // When includeIncomeInCategories is false: only increment count (don't affect amount)
     incomeTransactions.forEach(t => {
-      if (includeIncomeInCategories) {
-        processTransactionForPayee(t, false);
-      } else {
-        // Only count the transaction, don't affect amount
-        const payeeId = t.payee;
-        const isTransfer = payeeId && payeeIdToTransferAcct.has(payeeId);
-        let basePayeeName: string;
-
-        if (isTransfer && payeeId) {
-          const receivingAccountId = payeeIdToTransferAcct.get(payeeId);
-          if (receivingAccountId) {
-            const receivingAccountName =
-              accountIdToName.get(receivingAccountId) || receivingAccountId;
-            basePayeeName = `Transfer: ${receivingAccountName}`;
-          } else {
-            basePayeeName = 'Unknown';
-          }
-        } else {
-          if (payeeId && payeeIdToName.has(payeeId)) {
-            basePayeeName = payeeIdToName.get(payeeId)!;
-          } else if (t.payee_name && t.payee_name.trim() !== '') {
-            if (t.payee_name.trim().toLowerCase() === 'unknown') {
-              basePayeeName = 'Unknown';
-            } else {
-              const looksLikeId = t.payee_name === payeeId || payeeIdToName.has(t.payee_name);
-              if (looksLikeId && payeeIdToName.has(t.payee_name)) {
-                basePayeeName = payeeIdToName.get(t.payee_name)!;
-              } else if (!looksLikeId) {
-                basePayeeName = t.payee_name;
-              } else {
-                basePayeeName = 'Unknown';
-              }
-            }
-          } else {
-            basePayeeName = 'Unknown';
-          }
-        }
-
-        const isDeleted =
-          (payeeId && payeeIdToTombstone.get(payeeId)) || t.payee_tombstone || false;
-        const payeeName = isDeleted ? `deleted: ${basePayeeName}` : basePayeeName;
-        const existing = payeeMap.get(payeeName) || { amount: 0, count: 0, name: payeeName };
-        payeeMap.set(payeeName, {
-          ...existing,
-          count: existing.count + 1, // Only increment count, don't affect amount
-        });
-      }
+      processTransactionForPayee(
+        t,
+        includeIncomeInCategories ? -integerToAmount(Math.abs(t.amount)) : 0,
+      );
     });
 
     // Create all payees list (sorted by amount for default display)
@@ -1391,6 +1315,31 @@ export function transformToWrappedData(
       options.budgetType,
     );
 
+    // Stand-out moments: biggest purchase, priciest day, regular payments, personality
+    const highlights = calculateHighlights(
+      expenseTransactions.map(t => ({
+        date: t.date,
+        amount: integerToAmount(Math.abs(t.amount)),
+        payee: resolvePayeeName(t),
+        category: resolveCategory(t).categoryName,
+        // A starting balance that counts (see above) is the other side of a loan or an
+        // opening debt: real for the totals, but not something that was bought
+        isTransfer:
+          Boolean(t.payee && payeeIdToTransferAcct.has(t.payee)) ||
+          resolvePayeeName(t).toLowerCase() === 'starting balance',
+      })),
+      {
+        totalIncome,
+        totalExpenses,
+        savingsRate,
+        daysElapsed: totalDays,
+        topCategory:
+          topCategories.length > 0 && topCategories[0].amount > 0
+            ? { name: topCategories[0].categoryName, percentage: topCategories[0].percentage }
+            : undefined,
+      },
+    );
+
     // Add group sort orders to budget comparison if available
     if (budgetComparison && groupSortOrders.size > 0) {
       budgetComparison.groupSortOrder = groupSortOrders;
@@ -1424,6 +1373,8 @@ export function transformToWrappedData(
       savingsMilestones,
       futureProjection,
       budgetComparison,
+      allCategorySpending,
+      highlights,
       currencySymbol,
     };
   } catch (error) {

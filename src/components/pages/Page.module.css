@@ -249,3 +249,99 @@
     min-width: 0;
   }
 }
+
+/* Smaller supporting line inside a stat card */
+.statDetail {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 0.5rem;
+}
+
+.note {
+  margin-top: 2rem;
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.65);
+  text-align: center;
+}
+
+/* Side-by-side ranked lists (stacked on phones) */
+.listColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 2rem;
+  margin-top: 2rem;
+  text-align: left;
+}
+
+.listCard {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  padding: 1.5rem;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  min-width: 0;
+}
+
+.listTitle {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: white;
+  margin-bottom: 0.75rem;
+}
+
+.listRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.listRow:first-of-type {
+  border-top: none;
+}
+
+.listName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listValue {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.listEmpty {
+  color: rgba(255, 255, 255, 0.6);
+  padding: 0.5rem 0;
+}
+
+.up {
+  color: #f87171;
+}
+
+.down {
+  color: #4ade80;
+}
+
+@media (max-width: 768px) {
+  .listColumns {
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .listCard {
+    padding: 1rem;
+    border-radius: 16px;
+  }
+
+  .note {
+    margin-top: 1.25rem;
+    font-size: 0.85rem;
+  }
+}
