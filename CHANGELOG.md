@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- A starting balance filed under a spending category is no longer discarded. Recording a loan as money received plus a negative starting balance on a loan account made the whole loan count as savings
 - Account Breakdown chart was blank with net totals on: an account that received more than it spent has a negative total, which a pie chart cannot draw. Those cases now render as a bar chart around a zero line
 - Future projection added only 11 months of savings to next year (January was held flat), understating the projected year-end figure
 - Yearly budget variance (per category and overall) summed each month's effective budget, counting carry forward repeatedly; it is now actual minus budgeted

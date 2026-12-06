@@ -385,6 +385,19 @@ export function transformToWrappedData(
       }
     });
 
+    // A starting balance is money that already existed, not income or spending for the year,
+    // so it is left out. The exception is one deliberately filed under a spending category:
+    // that is how the other side of a loan or an opening debt is recorded, and dropping it
+    // would leave the money received looking like a windfall.
+    const spendingCategoryIds = new Set(categories.filter(c => !c.is_income).map(c => c.id));
+    const isExcludedStartingBalance = (t: Transaction): boolean => {
+      const payeeName = t.payee ? payeeIdToName.get(t.payee) || t.payee_name : t.payee_name;
+      if (!payeeName || payeeName.toLowerCase() !== 'starting balance') {
+        return false;
+      }
+      return !(t.category && spendingCategoryIds.has(t.category));
+    };
+
     // Filter transactions for the selected year and exclude transfers, off-budget (conditionally), and starting balance
     const yearTransactions = transactions.filter(t => {
       const date = parseISO(t.date);
@@ -447,10 +460,7 @@ export function transformToWrappedData(
         // When includeAllTransfers is false, it doesn't override includeOnBudgetTransfers for on->off/off->on
         // but it still controls off->off transfers when includeOffBudget is also true
 
-        // Exclude starting balance transfers
-        const payeeName = t.payee ? payeeIdToName.get(t.payee) || t.payee_name : t.payee_name;
-        const isStartingBalance = payeeName && payeeName.toLowerCase() === 'starting balance';
-        if (isStartingBalance) {
+        if (isExcludedStartingBalance(t)) {
           return false;
         }
 
@@ -482,13 +492,7 @@ export function transformToWrappedData(
           // It's a transfer and includeAllTransfers is true - include it even if from off-budget account
         }
       }
-      // Exclude starting balance transactions
-      const payeeName = t.payee ? payeeIdToName.get(t.payee) || t.payee_name : t.payee_name;
-      const isStartingBalance = payeeName && payeeName.toLowerCase() === 'starting balance';
-      if (isStartingBalance) {
-        return false;
-      }
-      return true;
+      return !isExcludedStartingBalance(t);
     });
 
     // Calculate income and expenses

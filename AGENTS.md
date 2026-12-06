@@ -446,7 +446,7 @@ console.log(wrappedData.monthlyData);
   - **Payees**: Transfer payees are automatically labeled with the destination account name (e.g., "Transfer: Savings Account") instead of showing as "Unknown"
   - Multiple transfers to the same account are grouped together in both categories and payees
 - **Off-Budget Filtering**: Excludes off-budget transactions by default. Set `includeOffBudget = true` to include them
-- Excludes starting balance transactions (transactions where payee name is "Starting Balance")
+- Excludes starting balance transactions (transactions where payee name is "Starting Balance"), unless one is filed under a spending (non-income) category: that is the other side of a loan or opening debt, and counts so the money received does not look like income
 - **Category Merges**: When a category is deleted and merged into another category, transactions are automatically resolved through the `category_mapping` table:
   - Transactions from merged categories appear under the merged (target) category name
   - Handles transitive merges (Category A → B → C resolves to C)

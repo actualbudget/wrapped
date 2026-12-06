@@ -1660,6 +1660,42 @@ describe('transformToWrappedData', () => {
     });
   });
 
+  describe('Starting balances filed under a category', () => {
+    const payees = [
+      { id: 'dad', name: 'Dad' },
+      { id: 'sb', name: 'Starting Balance' },
+    ];
+    const categories = [
+      { id: 'family', name: 'Family', is_income: false },
+      { id: 'starting', name: 'Starting Balances', is_income: true },
+    ];
+
+    it('counts one in a spending category, so a loan received nets to zero', () => {
+      const transactions: Transaction[] = [
+        createMockTransaction({ id: 't1', payee: 'dad', category: 'family', amount: 5000000 }),
+        createMockTransaction({ id: 't2', payee: 'sb', category: 'family', amount: -5000000 }),
+      ];
+
+      const result = transformToWrappedData(transactions, categories, payees, []);
+
+      expect(result.transactionStats.totalCount).toBe(2);
+      expect(result.totalIncome).toBe(0);
+      expect(result.totalExpenses).toBe(0);
+      expect(result.netSavings).toBe(0);
+    });
+
+    it('still excludes one in an income category', () => {
+      const transactions: Transaction[] = [
+        createMockTransaction({ id: 't1', payee: 'sb', category: 'starting', amount: 5000000 }),
+      ];
+
+      const result = transformToWrappedData(transactions, categories, payees, []);
+
+      expect(result.transactionStats.totalCount).toBe(0);
+      expect(result.totalIncome).toBe(0);
+    });
+  });
+
   describe('Combined Filtering', () => {
     it('excludes transfers, off-budget, and starting balance together', () => {
       const transactions: Transaction[] = [
