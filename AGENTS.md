@@ -190,7 +190,7 @@ const expenses = transactions2026.filter(t => t.amount < 0);
 - `getAvailableYears(): Promise<number[]>`: years that have transactions, newest first
 - `getAccountBalances(year): Promise<AccountBalance[]>`: each account's balance at the start and end of the year. These are plain balances, matching Actual's net worth report. `addedBalance` is the part of the change that came from starting balances dated inside the year (accounts added part-way through), reported separately because it may or may not be new money
 - `getBudgetType(): Promise<'envelope' | 'tracking'>`: from the `budgetType` preference (`rollover`/`envelope` or `report`/`tracking`)
-- `getBudgetedAmounts(year)`: reads `zero_budgets` for envelope budgets and `reflect_budgets` for tracking budgets (income categories skipped)
+- `getBudgetedAmounts(year)`: reads `zero_budgets` for envelope budgets and `reflect_budgets` for tracking budgets (income categories skipped). Rows left on a merged category are skipped: Actual has already added them to the category it merged into
 - `getBudgetCarryIn(year): Promise<Map<string, number>>`: what each category had left at the end of the previous year, found by replaying every earlier month
 
 ### `integerToAmount(amount: number): number`
@@ -465,7 +465,7 @@ console.log(wrappedData.monthlyData);
 - **Category Merges**: When a category is deleted and merged into another category, transactions are automatically resolved through the `category_mapping` table:
   - Transactions from merged categories appear under the merged (target) category name
   - Handles transitive merges (Category A → B → C resolves to C)
-  - Budget data is also resolved through merge chains and combined for merged categories
+  - Budget rows left on a merged category are ignored, because Actual adds those amounts to the target category when it merges
   - Only non-merged deleted categories show the "deleted: " prefix
 - Handles deleted categories/payees (marks with "deleted: " prefix for non-merged deleted categories)
 - Converts amounts from cents to dollars
@@ -636,6 +636,10 @@ function AnimatedStat({ label, value }: { label: string; value: number }) {
   );
 }
 ```
+
+## Testing Against Whole Budgets
+
+`buildBudgetFile(fixture)` (`src/test-utils/budgetFixture.ts`) builds a real Actual export from a short description: accounts, categories (with merges), transactions and budget rows in either budget table. `src/services/budgets.integration.test.ts` loads those through `initialize()` and the real queries, so a change to a query or to the budget rules is checked against a real database rather than mocked query results. Add a fixture there when a budget behaves differently from what the app shows. The test replaces the app's sql.js loader with `loadSqlJs()`, since the app's loader fetches a URL.
 
 ## Error Handling
 

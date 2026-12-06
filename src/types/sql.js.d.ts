@@ -1,6 +1,8 @@
 declare module 'sql.js' {
   interface Database {
     prepare(sql: string): Statement;
+    run(sql: string, params?: unknown[]): void;
+    export(): Uint8Array;
     close(): void;
   }
 

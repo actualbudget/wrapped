@@ -501,8 +501,10 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
     // Envelope budgets live in zero_budgets, tracking budgets in reflect_budgets
     const tracking = (await getBudgetType()) === 'tracking';
     const budgetTable = tracking ? 'reflect_budgets' : 'zero_budgets';
-    // A tracking budget also holds expected income, which is not a spending budget
-    const incomeCategoryIds = tracking ? getIncomeCategoryIds() : new Set<string>();
+    // A row for an income category is expected income, not a spending budget. Tracking
+    // budgets always have them; an envelope budget can be left with some after a switch.
+    const incomeCategoryIds = getIncomeCategoryIds();
+    const mergedCategoryIds = await getCategoryMappings();
 
     // Actual Budget uses zero_budgets table with:
     // - month: INTEGER in YYYYMM format (e.g., 202501 for January 2025)
@@ -532,8 +534,6 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
     ];
 
     // Accumulate budgets by category and month
-    // Note: Budget amounts are physically transferred in zero_budgets when categories are deleted,
-    // so we use category IDs directly (no category_mapping resolution needed for budgets)
     const budgetMap = new Map<string, Map<string, number>>(); // categoryId -> month -> amount
     const carryoverMonths = new Set<string>(); // `${categoryId}:${month}` with rollover on
 
@@ -550,6 +550,11 @@ export async function getBudgetedAmounts(year: number): Promise<BudgetAmount[]> 
         continue;
       }
       if (incomeCategoryIds.has(categoryId)) {
+        continue;
+      }
+      // When a category is merged, Actual adds its budgets to the category it merged into
+      // and leaves the old rows behind. Counting those too would count the money twice.
+      if (mergedCategoryIds.has(categoryId)) {
         continue;
       }
 
@@ -675,6 +680,9 @@ export async function getBudgetCarryIn(year: number): Promise<Map<string, number
       const categoryId = String(row.category || '');
       const month = Number(row.month || 0);
       if (!categoryId || !month || incomeCategoryIds.has(categoryId)) return;
+      // When a category is merged, Actual adds its budgets to the category it merged into
+      // and leaves the old rows behind. Counting those too would count the money twice.
+      if (mappings.has(categoryId)) return;
       const cell = entry(categoryId, month);
       cell.budgeted += Number(row.amount || 0);
       cell.carryover = cell.carryover || Number(row.carryover || 0) === 1;

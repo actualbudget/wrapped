@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- Whole-budget tests (`src/services/budgets.integration.test.ts`): real Actual databases built by `buildBudgetFile` (`src/test-utils/budgetFixture.ts`) for envelope, tracking, untyped, merged-category and first-year budgets, run through the same steps as the app with the expected figures worked out by hand
 - The intro page teases the spending personality without giving it away, and the personality page says what last year's was (`previousPersonality`, from the whole of the previous year)
 - Personality page: the spending personality gets its own reveal as the last page before the outro, with bars for each thing a personality is chosen from (share kept, top category, weekends, regular payments, no-spend days, purchases a day), and appears under the year on the share card. The Highlights page keeps the stand-out purchases and regular payments
 - Net Worth page: change in the balance of every account over the year, with the start and end totals and the split between on-budget and off-budget accounts (`getAccountBalances`, `calculateNetWorth`). Balances match Actual's net worth report; starting balances of accounts added during the year are part of the change and are called out separately. Hovering an account shows its start and end balance, the change in money and percent, and whether it is on- or off-budget
@@ -45,6 +46,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- The "Largest Transaction" on the monthly page could be a transfer between your own accounts or a starting balance; it is now always a real payment or receipt
+- Budget page: when a category is merged, Actual adds its budgets to the category it merged into and leaves the old rows behind. Those rows were shown as a second "Deleted" budget, counting the money twice in the totals and in what was carried in; they are now ignored
+- Budget page: a budget row for an income category is skipped in envelope budgets too, not only tracking ones
 - A starting balance that counts towards the totals (the other side of a loan) no longer appears as a week of enormous spending on the pace chart, or in the typical spending day
 - A split transaction whose parent has a transfer payee (part of the payment going to another account) was counted twice: the parent's total and its children. Split parents are now always left out
 - Long account names no longer wrap over each other on the account charts: axis labels are cut to one line (`truncateLabel`), with the full name in the tooltip and legend
