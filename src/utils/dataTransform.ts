@@ -498,16 +498,46 @@ export function transformToWrappedData(
     const incomeTransactions: Transaction[] = [];
     const expenseTransactions: Transaction[] = [];
 
+    // Headline income and expenses follow what each category did over the year rather than
+    // the sign of each transaction. A category that paid out more than it received is
+    // spending, so a refund into it lowers expenses instead of counting as income. A category
+    // that received more than it paid out is income, so money taken back out of it lowers
+    // income instead of counting as spending. Each category therefore adds a positive amount
+    // to one side only, and neither total can go negative. Transactions without a category
+    // fall back to their own sign.
+    const categoryNetAmounts = new Map<string, number>();
     yearTransactions.forEach(t => {
-      const amount = integerToAmount(Math.abs(t.amount));
+      if (t.category) {
+        categoryNetAmounts.set(t.category, (categoryNetAmounts.get(t.category) || 0) + t.amount);
+      }
+    });
+    const headlineAmounts = (t: Transaction): { income: number; expenses: number } => {
+      const amount = integerToAmount(t.amount);
+      const countsAsIncome = t.category
+        ? (categoryNetAmounts.get(t.category) || 0) > 0
+        : t.amount >= 0;
+      return countsAsIncome ? { income: amount, expenses: 0 } : { income: 0, expenses: -amount };
+    };
+
+    // Spending before refunds, used as the base for percentages when totals are not netted
+    let grossExpenses = 0;
+
+    yearTransactions.forEach(t => {
+      const { income, expenses } = headlineAmounts(t);
+      totalIncome += income;
+      totalExpenses += expenses;
+      // The per-category, payee and account breakdowns still split by sign; whether inflows
+      // are netted against them is controlled by includeIncomeInCategories
       if (t.amount < 0) {
-        totalExpenses += amount;
+        grossExpenses += integerToAmount(Math.abs(t.amount));
         expenseTransactions.push(t);
       } else {
-        totalIncome += amount;
         incomeTransactions.push(t);
       }
     });
+
+    // Net breakdowns are shares of net spending, gross breakdowns of gross spending
+    const percentageBase = includeIncomeInCategories ? totalExpenses : grossExpenses;
 
     const netSavings = totalIncome - totalExpenses;
     const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
@@ -523,12 +553,9 @@ export function transformToWrappedData(
       let monthExpenses = 0;
 
       monthTransactions.forEach(t => {
-        const amount = integerToAmount(Math.abs(t.amount));
-        if (t.amount < 0) {
-          monthExpenses += amount;
-        } else {
-          monthIncome += amount;
-        }
+        const { income, expenses } = headlineAmounts(t);
+        monthIncome += income;
+        monthExpenses += expenses;
       });
 
       return {
@@ -628,7 +655,7 @@ export function transformToWrappedData(
       .slice(0, 10)
       .map(cat => ({
         ...cat,
-        percentage: totalExpenses > 0 ? (cat.amount / totalExpenses) * 100 : 0,
+        percentage: percentageBase > 0 ? (cat.amount / percentageBase) * 100 : 0,
       }));
 
     // Category trends
@@ -989,7 +1016,7 @@ export function transformToWrappedData(
       .sort((a, b) => b.totalSpending - a.totalSpending)
       .map(acc => ({
         ...acc,
-        percentage: totalExpenses > 0 ? (acc.totalSpending / totalExpenses) * 100 : 0,
+        percentage: percentageBase > 0 ? (acc.totalSpending / percentageBase) * 100 : 0,
       }));
 
     // Spending Streaks

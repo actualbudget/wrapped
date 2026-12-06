@@ -2530,6 +2530,117 @@ describe('transformToWrappedData', () => {
       expect(withRollover.categoryBudgets[0].monthlyBudgets[1].effectiveBudget).toBe(50);
     });
 
+    describe('refunds and income classification', () => {
+      const categories = [
+        createMockCategory({ id: 'groceries', name: 'Groceries' }),
+        createMockCategory({ id: 'salary', name: 'Salary', is_income: true }),
+      ];
+      const transactions = [
+        createMockTransaction({ id: 't1', date: '2026-02-01', amount: 300000, category: 'salary' }),
+        createMockTransaction({
+          id: 't2',
+          date: '2026-02-05',
+          amount: -20000,
+          category: 'groceries',
+        }),
+        createMockTransaction({
+          id: 't3',
+          date: '2026-02-09',
+          amount: 5000,
+          category: 'groceries',
+        }),
+        createMockTransaction({ id: 't4', date: '2026-02-12', amount: -10000, category: 'salary' }),
+      ];
+
+      it('treats a refund as lower spending rather than income', () => {
+        const result = transformToWrappedData(transactions, categories, [], []);
+
+        expect(result.totalExpenses).toBe(150);
+        expect(result.totalIncome).toBe(2900);
+        expect(result.netSavings).toBe(2750);
+        expect(result.monthlyData[1]).toMatchObject({ income: 2900, expenses: 150 });
+      });
+
+      it('counts a spending category that took in more than it paid out as income', () => {
+        const result = transformToWrappedData(
+          [
+            createMockTransaction({
+              id: 't1',
+              date: '2026-03-01',
+              amount: -20000,
+              category: 'groceries',
+            }),
+            // e.g. sale proceeds or a withdrawal filed under an ordinary category
+            createMockTransaction({
+              id: 't2',
+              date: '2026-04-01',
+              amount: 5000000,
+              category: 'house',
+            }),
+            createMockTransaction({
+              id: 't3',
+              date: '2026-05-01',
+              amount: -100000,
+              category: 'house',
+            }),
+            createMockTransaction({
+              id: 't4',
+              date: '2026-06-01',
+              amount: 300000,
+              category: 'salary',
+            }),
+          ],
+          [...categories, createMockCategory({ id: 'house', name: 'House' })],
+          [],
+          [],
+        );
+
+        expect(result.totalExpenses).toBe(200);
+        expect(result.totalIncome).toBe(52000);
+        expect(result.savingsRate).toBeLessThanOrEqual(100);
+        expect(result.savingsRate).toBeCloseTo((51800 / 52000) * 100);
+      });
+
+      it('falls back to the sign for transactions without a category', () => {
+        const result = transformToWrappedData(
+          [
+            createMockTransaction({ id: 't1', date: '2026-02-01', amount: 40000 }),
+            createMockTransaction({ id: 't2', date: '2026-02-02', amount: -10000 }),
+            createMockTransaction({ id: 't3', date: '2026-02-03', amount: 2500, category: 'gone' }),
+          ],
+          categories,
+          [],
+          [],
+        );
+
+        expect(result.totalIncome).toBe(425);
+        expect(result.totalExpenses).toBe(100);
+      });
+
+      it('uses gross spending as the percentage base when totals are not netted', () => {
+        const result = transformToWrappedData(
+          transactions,
+          categories,
+          [],
+          [],
+          2026,
+          false,
+          true,
+          false,
+          '$',
+          undefined,
+          new Map(),
+          new Map(),
+          false,
+        );
+
+        const groceries = result.topCategories.find(c => c.categoryId === 'groceries');
+        expect(groceries?.amount).toBe(200);
+        // Gross spending is 200 (groceries) + 100 (taken back out of salary)
+        expect(groceries?.percentage).toBeCloseTo((200 / 300) * 100);
+      });
+    });
+
     describe('while the year is still in progress', () => {
       beforeAll(() => {
         vi.setSystemTime(new Date(2026, 3, 10, 12)); // 10 April 2026, day 100 of the year

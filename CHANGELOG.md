@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Budget comparison nets refunds and other inflows against a category's spending (income categories excluded) and honours Actual's "rollover overspending" flag (`carryover`) when carrying balances between months; `getBudgetedAmounts` now returns that flag
 - Future Projection shows the monthly shortfall when spending exceeds income, replacing the "Months Until Zero Savings" card (`monthsUntilZero` is now `0` when overspent, `null` otherwise)
 - Added a shared `BudgetAmount` type for budget rows
+- Headline income and expenses (totals, monthly breakdown, savings rate and everything derived from them) are now classified by what each category did over the year instead of by the sign of each transaction: a category that paid out more than it received is spending (so refunds lower expenses rather than counting as income), and one that received more than it paid out is income. Neither total can go negative, so the savings rate never exceeds 100%. Transactions without a category still go by sign
 
 ### Fixed
 

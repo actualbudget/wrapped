@@ -439,6 +439,7 @@ console.log(wrappedData.monthlyData);
   - Only non-merged deleted categories show the "deleted: " prefix
 - Handles deleted categories/payees (marks with "deleted: " prefix for non-merged deleted categories)
 - Converts amounts from cents to dollars
+- **Income vs expenses**: headline totals follow each category's net over the year, not the sign of each transaction. A category that paid out more than it received counts as spending (refunds reduce `totalExpenses`); one that received more than it paid out counts as income. Neither total can be negative. Transactions without a category fall back to their sign
 - **Year in progress**: when the selected year has not ended, daily averages, weekly velocity, streaks and the future projection only cover days up to today (`daysElapsed` in the result). Tests should pin the clock with `vi.setSystemTime`
 - Calculates all derived metrics automatically
 
