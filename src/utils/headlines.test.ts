@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import { createMockWrappedData, createMockSpendingVelocity } from '../test-utils/mockData';
 import {
@@ -108,6 +108,32 @@ describe('page headlines', () => {
       headline: 'You spent money on 64 of 100 days',
       detail: 'That leaves 36 days when nothing went out',
     });
+  });
+
+  it('does not call a month that is still in progress the quietest', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 6)); // 6 December 2026
+    const monthlyData = [
+      { month: 'October', income: 0, expenses: 900, netSavings: -900 },
+      { month: 'November', income: 0, expenses: 1200, netSavings: -1200 },
+      { month: 'December', income: 0, expenses: 315, netSavings: -315 },
+    ];
+    try {
+      expect(monthlyHeadline({ ...base, year: 2026, monthlyData })?.detail).toBe(
+        '£1,200 went out. October was the quietest, at £900',
+      );
+      // Last year's December was a whole month
+      expect(monthlyHeadline({ ...base, year: 2025, monthlyData })?.detail).toBe(
+        '£1,200 went out. December was the quietest, at £315',
+      );
+      // With no other completed month there is no quietest to name
+      expect(monthlyHeadline({ ...base, year: 2026, monthlyData: monthlyData.slice(1) })).toEqual({
+        headline: 'November was your most expensive month',
+        detail: '£1,200 went out',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('has nothing to say about highlights without a purchase', () => {

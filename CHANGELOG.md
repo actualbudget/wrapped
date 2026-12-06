@@ -54,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- Monthly page headline: the quietest month is chosen from completed months only, so the month in progress is no longer named for having little spending so far
 - The "Largest Transaction" on the monthly page could be a transfer between your own accounts or a starting balance; it is now always a real payment or receipt
 - Budget page: when a category is merged, Actual adds its budgets to the category it merged into and leaves the old rows behind. Those rows were shown as a second "Deleted" budget, counting the money twice in the totals and in what was carried in; they are now ignored
 - Budget page: a budget row for an income category is skipped in envelope budgets too, not only tracking ones

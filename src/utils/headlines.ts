@@ -94,19 +94,45 @@ export function payeesHeadline(data: WrappedData): Headline | null {
   };
 }
 
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 export function monthlyHeadline(data: WrappedData): Headline | null {
   const spendingMonths = data.monthlyData.filter(month => month.expenses > 0);
   if (spendingMonths.length < 2) return null;
   const priciest = spendingMonths.reduce((max, month) =>
     month.expenses > max.expenses ? month : max,
   );
-  const cheapest = spendingMonths.reduce((min, month) =>
-    month.expenses < min.expenses ? month : min,
+  // A month still in progress can already be the most expensive, but it is only quiet
+  // because it has not finished, so the quietest is chosen from completed months
+  const today = new Date();
+  const monthInProgress = today.getFullYear() === data.year ? today.getMonth() : 12;
+  const completedMonths = spendingMonths.filter(
+    month => MONTH_NAMES.indexOf(month.month) < monthInProgress && month !== priciest,
   );
   const symbol = data.currencySymbol;
+  const spent = `${formatMoney(priciest.expenses, symbol)} went out`;
+  if (completedMonths.length === 0) {
+    return { headline: `${priciest.month} was your most expensive month`, detail: spent };
+  }
+  const cheapest = completedMonths.reduce((min, month) =>
+    month.expenses < min.expenses ? month : min,
+  );
   return {
     headline: `${priciest.month} was your most expensive month`,
-    detail: `${formatMoney(priciest.expenses, symbol)} went out. ${cheapest.month} was the quietest, at ${formatMoney(cheapest.expenses, symbol)}`,
+    detail: `${spent}. ${cheapest.month} was the quietest, at ${formatMoney(cheapest.expenses, symbol)}`,
   };
 }
 
