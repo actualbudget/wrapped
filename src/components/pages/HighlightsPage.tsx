@@ -28,8 +28,7 @@ export function HighlightsPage({ data }: HighlightsPageProps) {
     );
   }
 
-  const { biggestPurchase, mostExpensiveDay, recurringPayments, recurringTotal, personality } =
-    highlights;
+  const { biggestPurchase, mostExpensiveDay, recurringPayments, recurringTotal } = highlights;
 
   return (
     <PageContainer id="highlights-page">
@@ -40,20 +39,7 @@ export function HighlightsPage({ data }: HighlightsPageProps) {
         transition={{ duration: 0.6 }}
       >
         <h2 className={styles.sectionTitle}>Highlights</h2>
-        <p className={styles.sectionSubtitle}>Your spending personality this year</p>
-
-        <motion.div
-          className={styles.percentage}
-          style={{ fontSize: 'clamp(2.2rem, 8vw, 5rem)' }}
-          initial={{ scale: 0.5, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.3, type: 'spring', stiffness: 200 }}
-        >
-          {personality.title}
-        </motion.div>
-        <p className={styles.note} style={{ marginTop: '0.5rem', fontSize: '1.1rem' }}>
-          {personality.description}
-        </p>
+        <p className={styles.sectionSubtitle}>The moments that stood out this year</p>
 
         <div className={styles.statsGrid}>
           {biggestPurchase && (

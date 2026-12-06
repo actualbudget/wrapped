@@ -223,7 +223,7 @@ export interface Highlights {
   mostExpensiveDay: { date: string; amount: number; transactionCount: number } | null;
   recurringPayments: RecurringPayment[]; // Largest yearly total first
   recurringTotal: number;
-  personality: { title: string; description: string };
+  personality: { title: string; description: string; emoji?: string };
 }
 
 export interface CategoryBudget {

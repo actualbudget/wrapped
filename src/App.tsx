@@ -15,6 +15,7 @@ import { IntroPage } from './components/pages/IntroPage';
 import { MonthlyBreakdownPage } from './components/pages/MonthlyBreakdownPage';
 import { NetWorthPage } from './components/pages/NetWorthPage';
 import { OutroPage } from './components/pages/OutroPage';
+import { PersonalityPage } from './components/pages/PersonalityPage';
 import { SavingsRatePage } from './components/pages/SavingsRatePage';
 import { TopCategoriesPage } from './components/pages/TopCategoriesPage';
 import { TopPayeesPage } from './components/pages/TopPayeesPage';
@@ -63,6 +64,12 @@ const PAGES: PageDefinition[] = [
   {
     component: HighlightsPage,
     id: 'highlights',
+    chapter: 'The fun bit',
+    isAvailable: data => Boolean(data.highlights),
+  },
+  {
+    component: PersonalityPage,
+    id: 'personality',
     chapter: 'The fun bit',
     isAvailable: data => Boolean(data.highlights),
   },

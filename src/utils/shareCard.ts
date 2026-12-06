@@ -25,6 +25,7 @@ interface ShareCardCategory {
 export interface ShareCardModel {
   year: number;
   hero: { value: string; label: string };
+  personality?: string; // Spending personality, shown under the year
   moneyStats: ShareCardStat[]; // empty when amounts are hidden
   funStats: ShareCardStat[];
   topCategories: ShareCardCategory[];
@@ -114,6 +115,7 @@ export function buildShareCardModel(
   return {
     year: data.year,
     hero,
+    personality: data.highlights?.personality.title,
     moneyStats,
     funStats: funStats.slice(0, 4),
     topCategories,
@@ -249,8 +251,8 @@ export function drawShareCard(canvas: HTMLCanvasElement, model: ShareCardModel):
   ctx.font = font(900, 104);
   ctx.fillText(`My ${model.year}`, padding, 216);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-  ctx.font = font(600, 44);
-  ctx.fillText('in review', padding, 274);
+  const tagline = fitText(ctx, model.personality || 'in review', width - padding * 2, 600, 44, 30);
+  ctx.fillText(tagline, padding, 274);
 
   // Hero number
   ctx.textAlign = 'center';

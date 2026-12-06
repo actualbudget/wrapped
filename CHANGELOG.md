@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- Personality page: the spending personality gets its own reveal as the last page before the outro, and appears under the year on the share card. The Highlights page keeps the stand-out purchases and regular payments
 - Net Worth page: change in the balance of every account over the year, with the start and end totals and the split between on-budget and off-budget accounts (`getAccountBalances`, `calculateNetWorth`). Balances match Actual's net worth report; starting balances of accounts added during the year are part of the change and are called out separately. Hovering an account shows its start and end balance, the change in money and percent, and whether it is on- or off-budget
 - Year-on-year page, shown when the previous year has spending: spending, income and savings rate against last year, spending month by month, and the categories that rose and fell most (`calculateYearComparison`). While the year is in progress, last year is cut off at the same date
 - Highlights page: a spending personality, the biggest purchase, the most expensive day and regular payments (payees paid about monthly for a similar amount) (`calculateHighlights`)

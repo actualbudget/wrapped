@@ -25,6 +25,23 @@ const data = createMockWrappedData({
 });
 
 describe('buildShareCardModel', () => {
+  it('carries the spending personality when there is one', () => {
+    const highlights = {
+      biggestPurchase: null,
+      mostExpensiveDay: null,
+      recurringPayments: [],
+      recurringTotal: 0,
+      personality: { title: 'The Squirrel', description: 'You kept 47% of everything.' },
+    };
+
+    expect(buildShareCardModel(createMockWrappedData({ highlights })).personality).toBe(
+      'The Squirrel',
+    );
+    expect(
+      buildShareCardModel(createMockWrappedData({ highlights: undefined })).personality,
+    ).toBeUndefined();
+  });
+
   it('leads with the savings rate and includes the money totals', () => {
     const model = buildShareCardModel(data);
 

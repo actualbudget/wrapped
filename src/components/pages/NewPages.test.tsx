@@ -5,6 +5,7 @@ import { render, screen } from '../../test-utils/test-utils';
 import { YearSelector } from '../YearSelector';
 import { HighlightsPage } from './HighlightsPage';
 import { NetWorthPage } from './NetWorthPage';
+import { PersonalityPage } from './PersonalityPage';
 import { YearComparisonPage } from './YearComparisonPage';
 
 vi.mock('recharts', () => {
@@ -127,11 +128,31 @@ describe('HighlightsPage', () => {
 
     render(<HighlightsPage data={data} />);
 
-    expect(screen.getByText('The Squirrel')).toBeInTheDocument();
+    expect(screen.queryByText('The Squirrel')).not.toBeInTheDocument();
     expect(screen.getByText('Garage · 4 March')).toBeInTheDocument();
     expect(screen.getByText('Friday 3 July · 4 purchases')).toBeInTheDocument();
     expect(screen.getByText('$9,600')).toBeInTheDocument();
     expect(screen.getByText('$800.00 × 12')).toBeInTheDocument();
+  });
+});
+
+describe('PersonalityPage', () => {
+  it('reveals the personality with its description', () => {
+    const data = createMockWrappedData({
+      highlights: {
+        biggestPurchase: null,
+        mostExpensiveDay: null,
+        recurringPayments: [],
+        recurringTotal: 0,
+        personality: { title: 'The Squirrel', description: 'You kept 47% of everything.' },
+      },
+    });
+
+    const { container } = render(<PersonalityPage data={data} />);
+
+    expect(container.querySelector('#personality-page')).toBeInTheDocument();
+    expect(screen.getByText('The Squirrel')).toBeInTheDocument();
+    expect(screen.getByText('You kept 47% of everything.')).toBeInTheDocument();
   });
 });
 

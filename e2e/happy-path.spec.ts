@@ -56,6 +56,7 @@ test.describe('Happy Path - Full App Navigation', () => {
       'budget-vs-actual-page',
       'future-projection-page',
       'highlights-page',
+      'personality-page',
       'outro-page',
     ];
 

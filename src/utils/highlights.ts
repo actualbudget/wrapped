@@ -164,47 +164,55 @@ function pickPersonality(
   if (totalIncome > 0 && savingsRate >= 40) {
     return {
       title: 'The Squirrel',
+      emoji: '🐿️',
       description: `You kept ${Math.round(savingsRate)}% of everything that came in.`,
     };
   }
   if (totalIncome > 0 && savingsRate < 0) {
     return {
       title: 'The Big Spender',
+      emoji: '💸',
       description: 'More went out than came in this year.',
     };
   }
   if (topCategory && topCategory.percentage >= 40) {
     return {
       title: 'The Specialist',
+      emoji: '🎯',
       description: `${topCategory.name} took ${Math.round(topCategory.percentage)}% of your spending.`,
     };
   }
   if (weekendShare >= 45) {
     return {
       title: 'The Weekend Warrior',
+      emoji: '🎉',
       description: `${Math.round(weekendShare)}% of your spending happened on Saturdays and Sundays.`,
     };
   }
   if (totalExpenses > 0 && recurringTotal / totalExpenses >= 0.5) {
     return {
       title: 'The Creature of Habit',
+      emoji: '🔁',
       description: 'Over half of your spending went on the same regular payments.',
     };
   }
   if (daysElapsed > 0 && purchases.length / daysElapsed >= 2) {
     return {
       title: 'The Little-and-Often Spender',
+      emoji: '☕',
       description: `${purchases.length.toLocaleString('en-US')} purchases, about ${(purchases.length / daysElapsed).toFixed(1)} a day.`,
     };
   }
   if (daysElapsed > 0 && quietDays / daysElapsed >= 0.5) {
     return {
       title: 'The Minimalist',
+      emoji: '🧘',
       description: `You spent nothing at all on ${quietDays} days.`,
     };
   }
   return {
     title: 'The Steady Hand',
+    emoji: '⚖️',
     description: 'No extremes: a balanced year of spending.',
   };
 }
