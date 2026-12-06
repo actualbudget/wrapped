@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { CategoryIncomeToggle } from './components/CategoryIncomeToggle';
 import { ConnectionForm } from './components/ConnectionForm';
 import { CurrencySelector } from './components/CurrencySelector';
+import { Fireworks } from './components/Fireworks';
 import { Navigation } from './components/Navigation';
 import { OffBudgetToggle } from './components/OffBudgetToggle';
 import { AllTransfersToggle } from './components/OffBudgetTransfersToggle';
@@ -264,6 +265,7 @@ function App() {
 
     return (
       <div className={styles.app}>
+        <Fireworks />
         <SettingsMenu>
           {availableYears.length > 1 && (
             <YearSelector

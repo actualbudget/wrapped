@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- New year fireworks behind the pages (`Fireworks` component): a canvas drawn in the app's colours that sits behind the content, ignores clicks, is hidden from assistive technology, pauses while the tab is in the background, and shows a single still frame when reduced motion is requested
 - Categories page: a flow (Sankey) chart of the year's money, from the categories it came in under, through the category groups, to the largest categories, with what was saved or drawn from savings (`buildMoneyFlow` in `src/utils/moneyFlow.ts`, `MoneyFlowChart`). Small groups and categories are folded together, and a phone shows groups only. `CategorySpending` now carries the category's `group`
 - Whole-budget tests for envelope, tracking, untyped, merged-category, deleted-category and first-year budgets, run through the same steps as the app with the expected figures worked out by hand (now `e2e/budgets.spec.ts`, see Changed)
 - The intro page teases the spending personality without giving it away, and the personality page says what last year's was (`previousPersonality`, from the whole of the previous year)
