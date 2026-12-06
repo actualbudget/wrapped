@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 
 import type { WrappedData } from '../../types';
+import { CategoryTrendsChart } from '../charts/CategoryTrendsChart';
 import { ClickableBarChart } from '../charts/ClickableBarChart';
 import { PageContainer } from '../PageContainer';
 
@@ -62,7 +63,7 @@ export function TopCategoriesPage({ data }: TopCategoriesPageProps) {
           <ClickableBarChart
             data={chartData}
             colors={CATEGORY_COLORS}
-            height={600}
+            height={460}
             margin={{ top: 20, right: 30, left: 100, bottom: 5 }}
             xAxisFormatter={value =>
               `${data.currencySymbol}${Math.round(value).toLocaleString('en-US')}`
@@ -96,6 +97,13 @@ export function TopCategoriesPage({ data }: TopCategoriesPageProps) {
             </div>
           ))}
         </motion.div>
+
+        {data.categoryTrends.length > 0 && (
+          <>
+            <h3 className={styles.subheading}>Month by month</h3>
+            <CategoryTrendsChart data={data} />
+          </>
+        )}
       </motion.div>
     </PageContainer>
   );

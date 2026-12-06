@@ -89,6 +89,14 @@
   text-align: center;
 }
 
+.subheading {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: white;
+  margin: 3rem 0 0.5rem;
+  text-align: center;
+}
+
 .sectionSubtitle {
   font-size: 1.2rem;
   color: rgba(255, 255, 255, 0.8);

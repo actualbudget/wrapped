@@ -50,11 +50,9 @@ test.describe('Happy Path - Full App Navigation', () => {
       'net-worth-page',
       'savings-rate-page',
       'top-categories-page',
-      'category-trends-page',
       'top-payees-page',
       'monthly-breakdown-page',
       'calendar-heatmap-page',
-      'spending-velocity-page',
       'budget-vs-actual-page',
       'future-projection-page',
       'highlights-page',
@@ -107,7 +105,7 @@ test.describe('Happy Path - Full App Navigation', () => {
 
     // Test going back one page
     await previousButton.click();
-    await expect(page.locator('#future-projection-page')).toBeVisible();
+    await expect(page.locator(`#${pageIds[pageIds.length - 2]}`)).toBeVisible();
     await expect(page.locator('#outro-page')).not.toBeVisible();
 
     // Verify Next button is enabled again

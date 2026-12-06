@@ -70,7 +70,9 @@ export interface CalendarDay {
 }
 
 export interface SpendingVelocity {
-  dailyAverage: number;
+  dailyAverage: number; // Mean spending per day
+  dailyMedian?: number; // Spending on the middle day, of the days that had any
+  spendingDays?: number; // Number of days with spending
   fastestPeriod: { period: string; amount: number; averagePerDay: number };
   slowestPeriod: { period: string; amount: number; averagePerDay: number };
   weeklyData: Array<{ week: string; totalSpending: number; averagePerDay: number }>;

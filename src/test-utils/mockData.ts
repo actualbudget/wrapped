@@ -61,6 +61,8 @@ export function createMockSpendingVelocity(
 ): SpendingVelocity {
   return {
     dailyAverage: 100,
+    dailyMedian: 40,
+    spendingDays: 200,
     fastestPeriod: {
       period: 'Week 15',
       amount: 2000,

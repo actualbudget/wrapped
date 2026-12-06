@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { WrappedData } from '../../types';
 import { CalendarHeatmap } from '../charts/CalendarHeatmap';
+import { SpendingPaceChart } from '../charts/SpendingPaceChart';
 import { PageContainer } from '../PageContainer';
 
 import heatmapStyles from '../charts/CalendarHeatmap.module.css';
@@ -18,6 +19,7 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
   const totalTransactions = data.calendarData.reduce((sum, day) => sum + day.count, 0);
   // Average over the days that have happened so far, not always a full year
   const daysElapsed = data.daysElapsed || data.calendarData.length || 365;
+  const velocity = data.spendingVelocity;
   const busiestDay = data.calendarData.reduce(
     (max, day) => (day.count > max.count ? day : max),
     data.calendarData[0] || { date: '', count: 0, amount: 0 },
@@ -37,7 +39,7 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Transaction Calendar
+          Your Year, Day by Day
         </motion.h2>
         <motion.p
           className={styles.sectionSubtitle}
@@ -45,7 +47,7 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          Your financial activity throughout the year
+          When you spent, and how fast
         </motion.p>
 
         {/* Toggle buttons - centered and outside scrollable area */}
@@ -115,6 +117,44 @@ export function CalendarHeatmapPage({ data }: CalendarHeatmapPageProps) {
             <div className={styles.statLabel}>Avg Transactions/Day</div>
           </div>
         </motion.div>
+
+        {velocity.weeklyData.length > 0 && (
+          <>
+            <h3 className={styles.subheading}>Your spending pace</h3>
+            <SpendingPaceChart data={data} />
+            <div className={styles.statsGrid}>
+              <div className={styles.statCard}>
+                <div className={styles.statValue}>
+                  {data.currencySymbol}
+                  {(velocity.dailyMedian ?? velocity.dailyAverage).toFixed(2)}
+                </div>
+                <div className={styles.statLabel}>On a typical spending day</div>
+                <div className={styles.statDetail}>
+                  {velocity.spendingDays !== undefined &&
+                    `You spent on ${velocity.spendingDays} of ${daysElapsed} days. `}
+                  Across every day it averages {data.currencySymbol}
+                  {velocity.dailyAverage.toFixed(2)}
+                </div>
+              </div>
+              <div className={styles.statCard}>
+                <div className={styles.statValue}>{velocity.fastestPeriod.period}</div>
+                <div className={styles.statLabel}>Fastest week</div>
+                <div className={styles.statDetail}>
+                  {data.currencySymbol}
+                  {velocity.fastestPeriod.averagePerDay.toFixed(2)}/day
+                </div>
+              </div>
+              <div className={styles.statCard}>
+                <div className={styles.statValue}>{velocity.slowestPeriod.period}</div>
+                <div className={styles.statLabel}>Slowest week</div>
+                <div className={styles.statDetail}>
+                  {data.currencySymbol}
+                  {velocity.slowestPeriod.averagePerDay.toFixed(2)}/day
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </motion.div>
     </PageContainer>
   );

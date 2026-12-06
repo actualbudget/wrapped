@@ -9,7 +9,6 @@ import { AllTransfersToggle } from './components/OffBudgetTransfersToggle';
 import { OnBudgetTransfersToggle } from './components/OnBudgetTransfersToggle';
 import { BudgetVsActualPage } from './components/pages/BudgetVsActualPage';
 import { CalendarHeatmapPage } from './components/pages/CalendarHeatmapPage';
-import { CategoryTrendsPage } from './components/pages/CategoryTrendsPage';
 import { FutureProjectionPage } from './components/pages/FutureProjectionPage';
 import { HighlightsPage } from './components/pages/HighlightsPage';
 import { IntroPage } from './components/pages/IntroPage';
@@ -17,7 +16,6 @@ import { MonthlyBreakdownPage } from './components/pages/MonthlyBreakdownPage';
 import { NetWorthPage } from './components/pages/NetWorthPage';
 import { OutroPage } from './components/pages/OutroPage';
 import { SavingsRatePage } from './components/pages/SavingsRatePage';
-import { SpendingVelocityPage } from './components/pages/SpendingVelocityPage';
 import { TopCategoriesPage } from './components/pages/TopCategoriesPage';
 import { TopPayeesPage } from './components/pages/TopPayeesPage';
 import { YearComparisonPage } from './components/pages/YearComparisonPage';
@@ -57,11 +55,9 @@ const PAGES: PageDefinition[] = [
     isAvailable: data => Boolean(data.yearComparison),
   },
   { component: TopCategoriesPage, id: 'top-categories', chapter: 'Where it went' },
-  { component: CategoryTrendsPage, id: 'category-trends', chapter: 'Where it went' },
   { component: TopPayeesPage, id: 'top-payees', chapter: 'Where it went' },
   { component: MonthlyBreakdownPage, id: 'monthly-breakdown', chapter: 'When it went' },
   { component: CalendarHeatmapPage, id: 'calendar-heatmap', chapter: 'When it went' },
-  { component: SpendingVelocityPage, id: 'spending-velocity', chapter: 'When it went' },
   { component: BudgetVsActualPage, id: 'budget-vs-actual', chapter: 'The plan' },
   { component: FutureProjectionPage, id: 'future-projection', chapter: 'The plan' },
   {

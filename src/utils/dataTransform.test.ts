@@ -2857,6 +2857,25 @@ describe('transformToWrappedData', () => {
         createMockTransaction({ id: 't4', date: '2026-04-05', amount: -100000, category: 'cat1' }),
       ];
 
+      it('reports the median day, which a single large purchase does not move', () => {
+        const everyDay = Array.from({ length: 100 }, (_, index) => {
+          const date = new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10);
+          return createMockTransaction({
+            id: `day${index}`,
+            date,
+            // 20 a day, apart from one 5,000 purchase
+            amount: index === 50 ? -500000 : -2000,
+            category: 'cat1',
+          });
+        });
+
+        const result = transformToWrappedData(everyDay, [], [], []);
+
+        expect(result.spendingVelocity.dailyMedian).toBe(20);
+        expect(result.spendingVelocity.spendingDays).toBe(100);
+        expect(result.spendingVelocity.dailyAverage).toBeCloseTo(69.8, 1);
+      });
+
       it('bases daily averages and projections on the days elapsed', () => {
         const result = transformToWrappedData(transactions, [], [], []);
 

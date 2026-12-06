@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- The daily spending figure is now the median day (`spendingVelocity.dailyMedian`, the median of the days that had spending), with the number of spending days and the mean shown beneath it, so one large purchase no longer sets the pace
+- Category Trends is now part of the Top Spending Categories page, and Spending Velocity part of the calendar page, so each subject is told on one page (`CategoryTrendsChart`, `SpendingPaceChart`)
 - Pages are grouped into chapters (the big picture, where it went, when it went, the plan, the fun bit) and reordered to match; the chapter name is shown beside the progress bar
 - Highlights page: regular payments are found far more reliably. Payments made from one of Actual's schedules count after three months; otherwise payments are grouped by payee and amount (so several subscriptions from one payee are found separately), must fall at the same time of the month, and may change price part-way through the year. The list shows pence and the number of payments
 - The year shown is no longer fixed in code: it defaults to the current year from November and the previous year before that (`getDefaultYear`), falling back to the latest year the budget has transactions in (`pickYear`). `useActualData` now also returns `year`, `availableYears` and `changeYear`

@@ -810,6 +810,22 @@ export function transformToWrappedData(
     const totalDays = differenceInDays(periodEnd, yearStart) + 1;
     const dailyAverage = totalDays > 0 ? totalExpenses / totalDays : 0;
 
+    // The median day says more about a typical day than the mean, which one big purchase
+    // drags up. Only days with spending count: with the empty days in, most budgets would
+    // have a median of nothing.
+    const spentByDay = new Map<string, number>();
+    expenseTransactions.forEach(t => {
+      spentByDay.set(t.date, (spentByDay.get(t.date) || 0) + integerToAmount(Math.abs(t.amount)));
+    });
+    const dailyTotals = [...spentByDay.values()].sort((a, b) => a - b);
+    const middle = Math.floor(dailyTotals.length / 2);
+    const dailyMedian =
+      dailyTotals.length === 0
+        ? 0
+        : dailyTotals.length % 2 === 0
+          ? (dailyTotals[middle - 1] + dailyTotals[middle]) / 2
+          : dailyTotals[middle];
+
     // Calculate weekly data for velocity. Weeks run Sunday to Saturday and are clipped to the
     // period, so a short first or last week is averaged over the days it actually contains.
     const weeks = eachWeekOfInterval({ start: yearStart, end: periodEnd }, { weekStartsOn: 0 });
@@ -844,6 +860,8 @@ export function transformToWrappedData(
 
     const spendingVelocity: SpendingVelocity = {
       dailyAverage,
+      dailyMedian,
+      spendingDays: spentByDay.size,
       fastestPeriod: {
         period: fastestPeriod.week,
         amount: fastestPeriod.totalSpending,
