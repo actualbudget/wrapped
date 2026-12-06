@@ -23,6 +23,7 @@ test.describe('Happy Path - Full App Navigation', () => {
 
     // Verify file is selected - filename should be visible in the input display
     // The filename appears inside the input area now, so we check for the filename pattern
+    await expect(page).toHaveTitle('Actual Budget Wrapped');
     await expect(page.getByText(/demo-budget\.zip/i)).toBeVisible({ timeout: 1000 });
 
     // Click the Load Budget button
@@ -43,6 +44,8 @@ test.describe('Happy Path - Full App Navigation', () => {
     await expect(page.locator('#intro-page')).toBeVisible({ timeout: 30000 });
     await expect(page.getByRole('heading', { name: /Your \d{4} Budget/i })).toBeVisible();
     await expect(page.getByText(/Year in Review/i)).toBeVisible();
+    // The tab names the year being shown
+    await expect(page).toHaveTitle(/^Actual Budget \d{4} Wrapped$/);
 
     // Define all page IDs in order
     const pageIds = [

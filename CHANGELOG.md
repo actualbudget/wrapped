@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- The browser tab title follows the year being shown ("Actual Budget 2026 Wrapped"), and is "Actual Budget Wrapped" before a budget is loaded; the README no longer names a year
 - Budget files are now opened with Actual's own API (`@actual-app/api`, browser build) instead of reading the SQLite file with sql.js. `src/services/fileApi.ts` keeps the same functions but asks Actual's engine: transactions through ActualQL (merged categories and payees resolved by Actual), budgets and the balances carried into the year from `getBudgetMonth`. A deleted category no longer shows a budget, as in Actual. The API is loaded only when a file is opened, and the imported copy is removed from the browser's storage when another file is loaded, the tab closes, or on the next visit
 - Content-Security-Policy in `netlify.toml` allows `worker-src 'self' blob:`, which the API's web worker needs
 - Whole-budget tests moved to Playwright (`e2e/budgets.spec.ts`): the test budgets are now created through Actual's API in the browser (including a real category merge and a deleted category) instead of hand-written database tables

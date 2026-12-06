@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { CategoryIncomeToggle } from './components/CategoryIncomeToggle';
 import { ConnectionForm } from './components/ConnectionForm';
@@ -107,6 +107,12 @@ function App() {
     changeYear,
     retry,
   } = useActualData();
+
+  // The browser tab names the year being shown, so nothing needs editing each new year
+  const shownYear = data ? (year ?? data.year) : null;
+  useEffect(() => {
+    document.title = shownYear ? `Actual Budget ${shownYear} Wrapped` : 'Actual Budget Wrapped';
+  }, [shownYear]);
 
   const pages = data ? PAGES.filter(page => !page.isAvailable || page.isAvailable(data)) : PAGES;
   // The page list can shrink when the year or settings change
