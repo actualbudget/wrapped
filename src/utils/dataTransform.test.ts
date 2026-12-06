@@ -1171,7 +1171,8 @@ describe('transformToWrappedData', () => {
         );
 
         expect(result.transactionStats.totalCount).toBe(2);
-        expect(result.totalExpenses).toBe(300);
+        // Both accounts are counted, so the transfer is listed but adds nothing to the total
+        expect(result.totalExpenses).toBe(100);
       });
     });
 
@@ -1263,7 +1264,8 @@ describe('transformToWrappedData', () => {
 
         // All transfers should be included
         expect(result.transactionStats.totalCount).toBe(3);
-        expect(result.totalExpenses).toBe(600);
+        // The on->on transfer is listed but moves nothing; the one leaving the budget is spending
+        expect(result.totalExpenses).toBe(400);
       });
 
       it('handles transfers in both directions (on->off and off->on)', () => {
@@ -1299,7 +1301,8 @@ describe('transformToWrappedData', () => {
 
         // All transactions should be included
         expect(result.transactionStats.totalCount).toBe(3);
-        expect(result.totalExpenses).toBe(600);
+        // Every account is counted, so the transfers are listed but add nothing to the total
+        expect(result.totalExpenses).toBe(100);
       });
 
       it('includes transfers between two off-budget accounts when includeOffBudget is true', () => {
@@ -1369,7 +1372,8 @@ describe('transformToWrappedData', () => {
         // Transfer between two off-budget accounts should be included when includeAllTransfers is true
         // Regular transaction from off-budget account should be excluded (includeOffBudget = false)
         expect(result.transactionStats.totalCount).toBe(1); // Only the transfer, not the regular transaction
-        expect(result.totalExpenses).toBe(200); // Only the transfer amount
+        // Listed, but neither account is counted, so it is not spending
+        expect(result.totalExpenses).toBe(0);
       });
 
       it('handles mixed transfer scenarios correctly', () => {
@@ -1408,12 +1412,92 @@ describe('transformToWrappedData', () => {
 
         // All transactions should be included
         expect(result.transactionStats.totalCount).toBe(4);
-        expect(result.totalExpenses).toBe(1000);
+        // Every account is counted, so the transfers are listed but add nothing to the total
+        expect(result.totalExpenses).toBe(100);
       });
     });
   });
 
   describe('Off-Budget Filtering', () => {
+    const accounts: Account[] = [
+      createMockAccount({ id: 'acc1', name: 'Checking', offbudget: false }),
+      createMockAccount({ id: 'acc2', name: 'Savings', offbudget: false }),
+      createMockAccount({ id: 'acc3', name: 'Investment', offbudget: true }),
+    ];
+    const transferPayees = [
+      { id: 'employer', name: 'Employer' },
+      { id: 'shop', name: 'Shop' },
+      { id: 'to-acc1', name: 'Checking', transfer_acct: 'acc1' },
+      { id: 'to-acc2', name: 'Savings', transfer_acct: 'acc2' },
+      { id: 'to-acc3', name: 'Investment', transfer_acct: 'acc3' },
+    ];
+    // 1,000 earned, 200 spent, 300 moved to savings and 400 to an off-budget investment
+    const bothLegs: Transaction[] = [
+      createMockTransaction({ id: 'pay', account: 'acc1', payee: 'employer', amount: 100000 }),
+      createMockTransaction({ id: 'shop', account: 'acc1', payee: 'shop', amount: -20000 }),
+      createMockTransaction({ id: 's-out', account: 'acc1', payee: 'to-acc2', amount: -30000 }),
+      createMockTransaction({ id: 's-in', account: 'acc2', payee: 'to-acc1', amount: 30000 }),
+      createMockTransaction({ id: 'i-out', account: 'acc1', payee: 'to-acc3', amount: -40000 }),
+      createMockTransaction({ id: 'i-in', account: 'acc3', payee: 'to-acc1', amount: 40000 }),
+    ];
+    const totals = (includeOffBudget: boolean, includeAllTransfers: boolean) => {
+      const result = transformToWrappedData(
+        bothLegs,
+        [],
+        transferPayees,
+        accounts,
+        2026,
+        includeOffBudget,
+        true,
+        includeAllTransfers,
+      );
+      return { income: result.totalIncome, expenses: result.totalExpenses };
+    };
+
+    it('counts money moved to an off-budget account as saved once off-budget is included', () => {
+      expect(totals(false, false)).toEqual({ income: 1000, expenses: 600 });
+      expect(totals(true, false)).toEqual({ income: 1000, expenses: 200 });
+    });
+
+    it('does not let "all transfers" add both legs of a transfer to the totals', () => {
+      // Off-budget left out: the money sent to the investment has left what is counted
+      expect(totals(false, true)).toEqual({ income: 1000, expenses: 600 });
+      // Off-budget included: nothing has left, so only the shop is spending
+      expect(totals(true, true)).toEqual({ income: 1000, expenses: 200 });
+    });
+
+    it('still lists the transfers and keeps the category shares within 100%', () => {
+      const result = transformToWrappedData(
+        bothLegs,
+        [],
+        transferPayees,
+        accounts,
+        2026,
+        true,
+        true,
+        true,
+      );
+      expect(result.transactionStats.totalCount).toBe(6);
+      expect(result.uncountedTransfersIn).toBe(700);
+      const shares = (result.allCategorySpending || [])
+        .filter(category => category.amount > 0)
+        .reduce((sum, category) => sum + category.percentage, 0);
+      expect(shares).toBeLessThanOrEqual(100);
+    });
+
+    it('nets balance updates in off-budget accounts over the year', () => {
+      const updates: Transaction[] = [
+        createMockTransaction({ id: 'pay', account: 'acc1', payee: 'employer', amount: 100000 }),
+        createMockTransaction({ id: 'up1', account: 'acc3', date: '2026-02-01', amount: 50000 }),
+        createMockTransaction({ id: 'down', account: 'acc3', date: '2026-03-01', amount: -45000 }),
+        createMockTransaction({ id: 'up2', account: 'acc3', date: '2026-04-01', amount: 15000 }),
+      ];
+      const result = transformToWrappedData(updates, [], transferPayees, accounts, 2026, true);
+      // A gain of 200 over the year, not 650 of income and 450 of spending
+      expect(result.totalIncome).toBe(1200);
+      expect(result.totalExpenses).toBe(0);
+    });
+
     it('excludes transactions from off-budget accounts', () => {
       const transactions: Transaction[] = [
         createMockTransaction({ id: 't1', account: 'acc1', amount: -10000 }),

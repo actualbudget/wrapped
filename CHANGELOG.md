@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Off-budget accounts are included by default, so money moved into off-budget savings and investment accounts counts as saved rather than spent (the app's default; `transformToWrappedData` itself still defaults to leaving them out). Anyone who has already used the toggle keeps their choice
 - The export instructions on the upload form and in the README point to Settings → Export data, since Actual no longer keeps the export under Advanced
 - The browser tab title follows the year being shown ("Actual Budget 2026 Wrapped"), and is "Actual Budget Wrapped" before a budget is loaded; the README no longer names a year
 - Budget files are now opened with Actual's own API (`@actual-app/api`, browser build) instead of reading the SQLite file with sql.js. `src/services/fileApi.ts` keeps the same functions but asks Actual's engine: transactions through ActualQL (merged categories and payees resolved by Actual), budgets and the balances carried into the year from `getBudgetMonth`. A deleted category no longer shows a budget, as in Actual. The API is loaded only when a file is opened, and the imported copy is removed from the browser's storage when another file is loaded, the tab closes, or on the next visit
@@ -56,6 +57,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- "Include all transfers" no longer counts both legs of a transfer as income and spending, which inflated both totals and dragged the savings rate towards zero. A transfer now only counts towards the totals when it crosses the edge of the accounts being counted; the others are still listed in the categories and payees, and the money flow chart balances them (`uncountedTransfersIn`)
+- With off-budget accounts included, uncategorised entries in them (weekly balance updates of an investment, say) are netted over the year instead of every rise counting as income and every fall as spending. Income less spending then matches the change in net worth, apart from starting balances
 - Monthly page headline: the quietest month is chosen from completed months only, so the month in progress is no longer named for having little spending so far
 - The "Largest Transaction" on the monthly page could be a transfer between your own accounts or a starting balance; it is now always a real payment or receipt
 - Budget page: when a category is merged, Actual adds its budgets to the category it merged into and leaves the old rows behind. Those rows were shown as a second "Deleted" budget, counting the money twice in the totals and in what was carried in; they are now ignored

@@ -530,27 +530,59 @@ export function transformToWrappedData(
     // income instead of counting as spending. Each category therefore adds a positive amount
     // to one side only, and neither total can go negative. Transactions without a category
     // fall back to their own sign.
+    //
+    // A transfer only counts when it crosses the edge of what is being counted (on-budget
+    // accounts, plus off-budget ones when they are included). Between two counted accounts
+    // the money has gone nowhere, and the leg sitting in an account that is not counted is
+    // not ours to count. "All transfers" still lists those in the breakdowns, but adding
+    // both legs to the totals would inflate income and spending by the same amount and
+    // drag the savings rate towards zero.
+    const isCounted = (accountId: string) =>
+      includeOffBudget || !accountOffbudgetMap.get(accountId);
+    const movesNothing = (t: Transaction): boolean => {
+      const otherAccount = t.payee ? payeeIdToTransferAcct.get(t.payee) : undefined;
+      return otherAccount !== undefined && (!isCounted(t.account) || isCounted(otherAccount));
+    };
+    // Uncategorised entries in off-budget accounts are mostly balance updates (an investment
+    // revalued every week), so they are netted over the year like a category, rather than
+    // every rise counting as income and every fall as spending.
+    const headlineKey = (t: Transaction): string =>
+      t.category || (accountOffbudgetMap.get(t.account) ? 'off-budget' : '');
     const categoryNetAmounts = new Map<string, number>();
     yearTransactions.forEach(t => {
-      if (t.category) {
-        categoryNetAmounts.set(t.category, (categoryNetAmounts.get(t.category) || 0) + t.amount);
+      const key = headlineKey(t);
+      if (key && !movesNothing(t)) {
+        categoryNetAmounts.set(key, (categoryNetAmounts.get(key) || 0) + t.amount);
       }
     });
     const headlineAmounts = (t: Transaction): { income: number; expenses: number } => {
+      if (movesNothing(t)) {
+        return { income: 0, expenses: 0 };
+      }
       const amount = integerToAmount(t.amount);
-      const countsAsIncome = t.category
-        ? (categoryNetAmounts.get(t.category) || 0) > 0
-        : t.amount >= 0;
+      const key = headlineKey(t);
+      const countsAsIncome = key ? (categoryNetAmounts.get(key) || 0) > 0 : t.amount >= 0;
       return countsAsIncome ? { income: amount, expenses: 0 } : { income: 0, expenses: -amount };
     };
 
     // Spending before refunds, used as the base for percentages when totals are not netted
     let grossExpenses = 0;
 
+    // Transfers listed in the breakdowns without counting towards the totals
+    let uncountedTransfersIn = 0;
+    let uncountedTransfersOut = 0;
+
     yearTransactions.forEach(t => {
       const { income, expenses } = headlineAmounts(t);
       totalIncome += income;
       totalExpenses += expenses;
+      if (movesNothing(t)) {
+        if (t.amount < 0) {
+          uncountedTransfersOut += integerToAmount(-t.amount);
+        } else {
+          uncountedTransfersIn += integerToAmount(t.amount);
+        }
+      }
       // The per-category, payee and account breakdowns still split by sign; whether inflows
       // are netted against them is controlled by includeIncomeInCategories
       if (t.amount < 0) {
@@ -562,7 +594,9 @@ export function transformToWrappedData(
     });
 
     // Net breakdowns are shares of net spending, gross breakdowns of gross spending
-    const percentageBase = includeIncomeInCategories ? totalExpenses : grossExpenses;
+    const percentageBase = includeIncomeInCategories
+      ? totalExpenses + uncountedTransfersOut
+      : grossExpenses;
 
     const netSavings = totalIncome - totalExpenses;
     const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
@@ -1431,6 +1465,7 @@ export function transformToWrappedData(
       futureProjection,
       budgetComparison,
       allCategorySpending,
+      uncountedTransfersIn,
       highlights,
       currencySymbol,
     };

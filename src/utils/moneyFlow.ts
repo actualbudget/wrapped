@@ -85,7 +85,14 @@ export function buildMoneyFlow(
     }
   };
 
-  const income = Math.max(0, data.totalIncome);
+  // Transfers listed among the categories ("all transfers") are not income or spending, but
+  // the chart has to balance: what they add to the spending side also flowed in, which
+  // leaves the amount saved as it is without them
+  const viaTransfers = Math.min(
+    data.uncountedTransfersIn ?? 0,
+    Math.max(0, spent - data.totalExpenses),
+  );
+  const income = Math.max(0, data.totalIncome) + viaTransfers;
   const total = addNode(income >= spent ? 'Income' : 'Spending', 'total');
 
   // Left: the categories money came in under, when the settings keep track of them

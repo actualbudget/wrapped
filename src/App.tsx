@@ -78,7 +78,7 @@ const PAGES: PageDefinition[] = [
 
 function App() {
   const [currentPage, setCurrentPage] = useState(0);
-  const [includeOffBudget, setIncludeOffBudget] = useLocalStorage('includeOffBudget', false);
+  const [includeOffBudget, setIncludeOffBudget] = useLocalStorage('includeOffBudget', true);
   const [includeOnBudgetTransfers, setIncludeOnBudgetTransfers] = useLocalStorage(
     'includeOnBudgetTransfers',
     true, // Default to true (on by default)

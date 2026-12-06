@@ -141,4 +141,21 @@ describe('buildMoneyFlow', () => {
   it('is null when nothing was spent', () => {
     expect(buildMoneyFlow(dataWith([category('Salary', -900)], 900))).toBeNull();
   });
+  it('keeps the amount saved when transfers between accounts are listed', () => {
+    const data = dataWith(
+      [
+        category('Food', 400, 'Living'),
+        category('Transfer: Savings', 300, undefined, 'transfer:savings'),
+        category('Salary', -1000),
+        category('Transfer: Checking', -300, undefined, 'transfer:checking'),
+      ],
+      1000,
+      400,
+    );
+    const flow = buildMoneyFlow({ ...data, uncountedTransfersIn: 300 });
+
+    expect(describeFlow(flow)).toContain('Transfer: Checking -> Income: 300');
+    expect(describeFlow(flow)).toContain('Income -> Transfers: 300');
+    expect(describeFlow(flow)).toContain('Income -> Saved: 600');
+  });
 });

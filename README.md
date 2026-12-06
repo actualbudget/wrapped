@@ -90,9 +90,9 @@ yarn preview
 1. **Upload Your Budget**: Click "Choose File" and select your exported Actual Budget `.zip` file
 2. **Wait for Processing**: The app will extract and process your budget data for the year (this happens entirely in your browser)
 3. **Adjust Settings** (optional): Click the settings menu (☰) in the top-right corner to:
-   - Include/exclude off-budget transactions
+   - Include/exclude off-budget accounts (included by default, so money moved into off-budget savings and investments counts as saved rather than spent)
    - Include/exclude budgeted transfers (transfers between on-budget and off-budget accounts)
-   - Include all transfers (includes all transfer types, including between two on-budget accounts)
+   - Include all transfers (lists every transfer among the categories and payees; a transfer between two accounts that are both counted never adds to income or spending)
    - Override currency display
    - Choose which year to view
 
