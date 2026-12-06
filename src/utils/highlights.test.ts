@@ -26,9 +26,56 @@ describe('findRecurringPayments', () => {
     ]);
 
     expect(recurring).toEqual([
-      { payee: 'Landlord', monthlyAmount: 800, months: 12, total: 9600 },
-      { payee: 'Streaming', monthlyAmount: 10, months: 7, total: 70 },
+      { payee: 'Landlord', monthlyAmount: 800, months: 12, payments: 12, total: 9600 },
+      { payee: 'Streaming', monthlyAmount: 10, months: 7, payments: 7, total: 70 },
     ]);
+  });
+
+  it('counts payments made from a schedule after three months, whatever the amounts', () => {
+    const gym = monthly('Gym', 20, 4).map((e, index) => ({
+      ...e,
+      amount: 20 + index * 10,
+      schedule: 'gym-schedule',
+    }));
+    const short = monthly('Trial', 5, 2).map(e => ({ ...e, schedule: 'trial-schedule' }));
+
+    expect(findRecurringPayments([...gym, ...short])).toEqual([
+      { payee: 'Gym', monthlyAmount: 35, months: 4, payments: 4, total: 140 },
+    ]);
+  });
+
+  it('finds separate subscriptions billed by the same payee', () => {
+    const small = monthly('App Store', 0.99, 11);
+    const large = monthly('App Store', 9.99, 8).map(e => ({
+      ...e,
+      date: e.date.slice(0, 8) + '15',
+    }));
+    const oneOff = expense({ payee: 'App Store', amount: 3.99, date: '2026-04-22' });
+
+    expect(
+      findRecurringPayments([...small, ...large, oneOff]).map(r => [r.monthlyAmount, r.payments]),
+    ).toEqual([
+      [9.99, 8],
+      [0.99, 11],
+    ]);
+  });
+
+  it('allows a price change part-way through the year', () => {
+    const before = monthly('Broadband', 30, 4);
+    const after = monthly('Broadband', 45, 9).slice(4);
+
+    expect(findRecurringPayments([...before, ...after])).toEqual([
+      { payee: 'Broadband', monthlyAmount: 45, months: 9, payments: 9, total: 345 },
+    ]);
+  });
+
+  it('ignores same-priced purchases that fall on different days each month', () => {
+    const days = ['03', '17', '26', '09', '21', '12', '28', '05'];
+    const lunches = days.map((day, index) =>
+      expense({ payee: 'Cafe', amount: 6, date: `2026-0${index + 1}-${day}` }),
+    );
+
+    expect(findRecurringPayments(lunches)).toEqual([]);
   });
 
   it('ignores payees paid in too few months, too often, or for varying amounts', () => {
@@ -38,7 +85,12 @@ describe('findRecurringPayments', () => {
         date: `2026-${String((index % 10) + 1).padStart(2, '0')}-0${(index % 4) + 1}`,
       }),
     );
-    const varying = monthly('Energy', 50, 8).map((e, index) => ({ ...e, amount: 50 + index * 20 }));
+    // Different amounts on different days: nothing regular about it
+    const varying = monthly('Garage', 50, 8).map((e, index) => ({
+      ...e,
+      amount: 50 + index * 40,
+      date: e.date.slice(0, 8) + String(((index * 11) % 27) + 1).padStart(2, '0'),
+    }));
 
     expect(findRecurringPayments([...monthly('Gym', 30, 5), ...groceries, ...varying])).toEqual([]);
   });

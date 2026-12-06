@@ -117,7 +117,9 @@ describe('HighlightsPage', () => {
       highlights: {
         biggestPurchase: { payee: 'Garage', category: 'Car', amount: 1200, date: '2026-03-04' },
         mostExpensiveDay: { date: '2026-07-03', amount: 1500, transactionCount: 4 },
-        recurringPayments: [{ payee: 'Landlord', monthlyAmount: 800, months: 12, total: 9600 }],
+        recurringPayments: [
+          { payee: 'Landlord', monthlyAmount: 800, months: 12, payments: 12, total: 9600 },
+        ],
         recurringTotal: 9600,
         personality: { title: 'The Squirrel', description: 'You kept 47% of everything.' },
       },
@@ -129,7 +131,7 @@ describe('HighlightsPage', () => {
     expect(screen.getByText('Garage · 4 March')).toBeInTheDocument();
     expect(screen.getByText('Friday 3 July · 4 purchases')).toBeInTheDocument();
     expect(screen.getByText('$9,600')).toBeInTheDocument();
-    expect(screen.getByText('$800 × 12')).toBeInTheDocument();
+    expect(screen.getByText('$800.00 × 12')).toBeInTheDocument();
   });
 });
 

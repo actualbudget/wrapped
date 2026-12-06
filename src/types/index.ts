@@ -13,6 +13,7 @@ export interface Transaction {
   cleared?: boolean;
   reconciled?: boolean;
   parent_id?: string; // ID of parent transaction for split transactions
+  schedule?: string; // ID of the schedule that created the transaction, if any
 }
 
 export interface Category {
@@ -211,6 +212,7 @@ export interface RecurringPayment {
   payee: string;
   monthlyAmount: number; // Typical amount per payment
   months: number; // Number of months it was paid in
+  payments: number; // Number of payments
   total: number; // Total paid over the year
 }
 

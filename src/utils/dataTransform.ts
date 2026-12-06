@@ -1322,6 +1322,7 @@ export function transformToWrappedData(
         amount: integerToAmount(Math.abs(t.amount)),
         payee: resolvePayeeName(t),
         category: resolveCategory(t).categoryName,
+        schedule: t.schedule,
         // A starting balance that counts (see above) is the other side of a loan or an
         // opening debt: real for the totals, but not something that was bought
         isTransfer:

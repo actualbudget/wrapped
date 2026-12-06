@@ -500,7 +500,7 @@ All TypeScript types are defined in `src/types/index.ts`. Key types include:
 **`Transaction`**
 
 - Represents a single financial transaction
-- Fields: id, account, date, amount, payee, payee_name, category, category_name, notes, cleared, reconciled
+- Fields: id, account, date, amount, payee, payee_name, category, category_name, notes, cleared, reconciled, schedule
 - `amount` is stored in cents (negative for expenses, positive for income)
 
 **`Account`**

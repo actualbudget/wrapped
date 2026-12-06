@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Highlights page: regular payments are found far more reliably. Payments made from one of Actual's schedules count after three months; otherwise payments are grouped by payee and amount (so several subscriptions from one payee are found separately), must fall at the same time of the month, and may change price part-way through the year. The list shows pence and the number of payments
 - The year shown is no longer fixed in code: it defaults to the current year from November and the previous year before that (`getDefaultYear`), falling back to the latest year the budget has transactions in (`pickYear`). `useActualData` now also returns `year`, `availableYears` and `changeYear`
 - `transformToWrappedData` takes a final `options` argument (`budgetCarryIn`, `budgetType`) and returns `allCategorySpending` and `highlights`
 - The "budgeted transfers" toggle is disabled while off-budget accounts are included, where it has no effect

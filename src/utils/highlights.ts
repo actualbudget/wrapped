@@ -8,6 +8,7 @@ export interface HighlightExpense {
   payee: string;
   category: string;
   isTransfer: boolean;
+  schedule?: string; // Id of the Actual schedule that made the payment, if any
 }
 
 interface HighlightContext {
@@ -25,32 +26,117 @@ function median(values: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
 }
 
+const MIN_SCHEDULED_MONTHS = 3;
+const MIN_UNSCHEDULED_MONTHS = 6;
+const AMOUNT_TOLERANCE = 0.25;
+const DAY_TOLERANCE = 5;
+
+const monthsOf = (payments: HighlightExpense[]) => new Set(payments.map(p => p.date.slice(0, 7)));
+
+/** Whether every payment falls within a few days of the same day of the month */
+function sameTimeOfMonth(payments: HighlightExpense[]): boolean {
+  const days = payments.map(p => Number(p.date.slice(8, 10)));
+  // Distance wraps round the month end, so the 30th and the 2nd are close
+  const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 31 - Math.abs(a - b));
+  return days.some(anchor => days.every(day => apart(anchor, day) <= DAY_TOLERANCE));
+}
+
+/** Split one payee's payments into groups of a similar amount (separate subscriptions) */
+function groupBySimilarAmount(payments: HighlightExpense[]): HighlightExpense[][] {
+  const groups: HighlightExpense[][] = [];
+  [...payments]
+    .sort((a, b) => a.amount - b.amount)
+    .forEach(payment => {
+      const current = groups[groups.length - 1];
+      if (current && payment.amount <= current[0].amount * (1 + AMOUNT_TOLERANCE)) {
+        current.push(payment);
+      } else {
+        groups.push([payment]);
+      }
+    });
+  return groups;
+}
+
+const firstDate = (payments: HighlightExpense[]) =>
+  payments.reduce((min, p) => (p.date < min ? p.date : min), payments[0].date);
+const lastDate = (payments: HighlightExpense[]) =>
+  payments.reduce((max, p) => (p.date > max ? p.date : max), payments[0].date);
+
 /**
- * Payees paid about once a month for a similar amount: rent, bills, subscriptions.
- * A payee qualifies when it was paid in at least six different months, no more than about
- * once a month on average, and every payment is within 25% of the typical one.
+ * A subscription whose price changed shows up as two groups, one ending before the other
+ * starts. Join those when together they still land at the same time of the month.
+ */
+function joinPriceChanges(groups: HighlightExpense[][]): HighlightExpense[][] {
+  const ordered = groups
+    .filter(group => group.length >= 2)
+    .sort((a, b) => firstDate(a).localeCompare(firstDate(b)));
+  const singles = groups.filter(group => group.length < 2);
+  const joined: HighlightExpense[][] = [];
+  ordered.forEach(group => {
+    const earlier = joined.find(
+      candidate =>
+        lastDate(candidate) < firstDate(group) &&
+        sameTimeOfMonth(candidate) &&
+        sameTimeOfMonth([...candidate, ...group]),
+    );
+    if (earlier) {
+      earlier.push(...group);
+    } else {
+      joined.push([...group]);
+    }
+  });
+  return [...joined, ...singles];
+}
+
+function toRecurring(payee: string, payments: HighlightExpense[]): RecurringPayment {
+  return {
+    payee,
+    monthlyAmount: median(payments.map(p => p.amount)),
+    months: monthsOf(payments).size,
+    payments: payments.length,
+    total: payments.reduce((sum, p) => sum + p.amount, 0),
+  };
+}
+
+/**
+ * Regular payments: rent, bills, subscriptions. Two ways to qualify:
+ * - payments made from one of Actual's schedules, in at least three different months
+ * - otherwise, payments to one payee for a similar amount, at the same time of the month,
+ *   about once a month, in at least six different months. A payee can have several of
+ *   these (separate subscriptions), and a price change part-way through is allowed.
+ * Transfers are never regular payments.
  */
 export function findRecurringPayments(expenses: HighlightExpense[]): RecurringPayment[] {
-  const byPayee = new Map<string, HighlightExpense[]>();
-  expenses.forEach(expense => {
-    if (expense.isTransfer || !expense.payee || expense.payee === 'Unknown') return;
-    const list = byPayee.get(expense.payee) || [];
-    list.push(expense);
-    byPayee.set(expense.payee, list);
+  const purchases = expenses.filter(
+    expense => !expense.isTransfer && expense.payee && expense.payee !== 'Unknown',
+  );
+  const recurring: RecurringPayment[] = [];
+
+  const bySchedule = new Map<string, HighlightExpense[]>();
+  purchases.forEach(expense => {
+    if (!expense.schedule) return;
+    bySchedule.set(expense.schedule, [...(bySchedule.get(expense.schedule) || []), expense]);
+  });
+  const scheduled = new Set<HighlightExpense>();
+  bySchedule.forEach(payments => {
+    if (monthsOf(payments).size < MIN_SCHEDULED_MONTHS) return;
+    payments.forEach(payment => scheduled.add(payment));
+    // The latest payment carries the payee's current name
+    const latest = payments.reduce((a, b) => (b.date > a.date ? b : a));
+    recurring.push(toRecurring(latest.payee, payments));
   });
 
-  const recurring: RecurringPayment[] = [];
+  const byPayee = new Map<string, HighlightExpense[]>();
+  purchases.forEach(expense => {
+    if (scheduled.has(expense)) return;
+    byPayee.set(expense.payee, [...(byPayee.get(expense.payee) || []), expense]);
+  });
   byPayee.forEach((payments, payee) => {
-    const months = new Set(payments.map(p => p.date.slice(0, 7))).size;
-    if (months < 6 || payments.length > months * 1.5) return;
-    const typical = median(payments.map(p => p.amount));
-    if (typical <= 0) return;
-    if (payments.some(p => Math.abs(p.amount - typical) > typical * 0.25)) return;
-    recurring.push({
-      payee,
-      monthlyAmount: typical,
-      months,
-      total: payments.reduce((sum, p) => sum + p.amount, 0),
+    joinPriceChanges(groupBySimilarAmount(payments)).forEach(group => {
+      const months = monthsOf(group).size;
+      if (months < MIN_UNSCHEDULED_MONTHS || group.length > months * 1.5) return;
+      if (!sameTimeOfMonth(group)) return;
+      recurring.push(toRecurring(payee, group));
     });
   });
 

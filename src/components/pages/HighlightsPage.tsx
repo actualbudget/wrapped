@@ -84,8 +84,8 @@ export function HighlightsPage({ data }: HighlightsPageProps) {
               <div className={styles.statValue}>{formatMoney(recurringTotal, symbol)}</div>
               <div className={styles.statLabel}>On regular payments</div>
               <div className={styles.statDetail}>
-                {recurringPayments.length} {recurringPayments.length === 1 ? 'payee' : 'payees'}{' '}
-                paid about monthly
+                {recurringPayments.length} regular{' '}
+                {recurringPayments.length === 1 ? 'payment' : 'payments'}
               </div>
             </div>
           )}
@@ -95,11 +95,16 @@ export function HighlightsPage({ data }: HighlightsPageProps) {
           <div className={styles.listColumns}>
             <div className={styles.listCard}>
               <div className={styles.listTitle}>Your regular payments</div>
-              {recurringPayments.slice(0, MAX_RECURRING).map(payment => (
-                <div key={payment.payee} className={styles.listRow}>
+              {recurringPayments.slice(0, MAX_RECURRING).map((payment, index) => (
+                <div key={`${payment.payee}-${index}`} className={styles.listRow}>
                   <span className={styles.listName}>{payment.payee}</span>
                   <span className={styles.listValue}>
-                    {formatMoney(payment.monthlyAmount, symbol)} × {payment.months}
+                    {symbol}
+                    {payment.monthlyAmount.toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{' '}
+                    × {payment.payments}
                   </span>
                 </div>
               ))}
@@ -108,8 +113,8 @@ export function HighlightsPage({ data }: HighlightsPageProps) {
         )}
 
         <p className={styles.note}>
-          Regular payments are payees paid about once a month, for a similar amount, in at least six
-          months. Transfers between accounts are left out.
+          Regular payments are those made from a schedule, or paid to the same payee for a similar
+          amount at the same time each month. Transfers between accounts are left out.
         </p>
       </motion.div>
     </PageContainer>
